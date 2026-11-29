@@ -70,6 +70,9 @@ def build_runtime(payload, runtime, cache):
     environment = os.environ.copy()
     environment["PATH"] = str(Path(sys.executable).parent) + os.pathsep + environment.get("PATH", "")
     environment["PRISMA_USE_GLOBAL_NODE"] = "1"
+    # The generator reads Prisma's UTF-8 JSON and writes a schema with Persian defaults.
+    environment["PYTHONUTF8"] = "1"
+    environment["PYTHONIOENCODING"] = "utf-8"
     schema = ROOT / "backend/prisma/schema.prisma"
     prisma = [sys.executable, "-m", "prisma"]
     subprocess.run([*prisma, "generate", f"--schema={schema}"], env=environment, cwd=ROOT, check=True)
