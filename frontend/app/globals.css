@@ -2,75 +2,719 @@
 
 @layer components {
   .cafe-panel {
-    @apply rounded-2xl border border-slate-800/90 bg-slate-900/75 shadow-xl backdrop-blur-md;
+    @apply rounded-2xl border;
+    border-color: var(--cafe-border);
+    background: var(--cafe-panel);
+    box-shadow: 0 2px 8px #07090d38;
   }
 
   .cafe-card {
-    @apply rounded-2xl border border-slate-800/80 bg-slate-950/60 transition-colors;
+    @apply rounded-xl border transition-colors;
+    border-color: var(--cafe-border);
+    background: var(--cafe-card);
   }
 
   .cafe-primary,
   .cafe-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .cafe-primary {
-    @apply bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm shadow-emerald-950/50 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99];
+    @apply border border-transparent bg-amber-300 text-slate-950 hover:bg-amber-200;
   }
 
   .cafe-secondary {
-    @apply border border-slate-700/80 bg-slate-900 text-slate-200 hover:border-slate-500 hover:bg-slate-800 active:scale-[0.99];
+    @apply border border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-500 hover:bg-slate-800;
   }
 
   .cafe-input {
-    @apply rounded-xl border border-slate-700/80 bg-slate-950/90 px-3.5 py-2.5 text-sm text-slate-100 outline-none transition-colors placeholder:text-slate-500 focus:border-amber-500/70 focus:ring-2 focus:ring-amber-500/20;
+    @apply rounded-lg border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 text-sm text-slate-100 outline-none transition-colors placeholder:text-slate-400 focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15;
   }
+}
+
+:root {
+  --cafe-background: #10141b;
+  --cafe-panel: #181e28;
+  --cafe-card: #131922;
+  --cafe-border: #2b3442;
+  --cafe-accent: #efc583;
+}
+
+.cafe-shell {
+  --color-slate-950: #10151d;
+  --color-slate-900: #19202b;
+  --color-slate-800: #2b3442;
+  --color-slate-700: #3a4555;
+  --color-slate-500: #8793a4;
+  --color-slate-400: #a4afbd;
+  --color-amber-300: #efc583;
+  --color-amber-400: #e4b375;
+  --color-amber-500: #daa059;
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--color-slate-200);
+  background: var(--cafe-background);
+  color-scheme: dark;
 }
 
 .cafe-workspace {
   container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(12px, 1.6vw, 26px);
+}
+
+.cafe-shell :is(button, a, input, select, textarea):focus-visible,
+.cafe-login :is(button, a):focus-visible {
+  outline: 2px solid var(--cafe-accent);
+  outline-offset: 2px;
+}
+
+.cafe-brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  color: #21170f;
+  background: var(--cafe-accent);
+}
+
+.cafe-sidebar {
+  display: flex;
+  flex: 0 0 clamp(190px, 16vw, 238px);
+  flex-direction: column;
+  border-inline-end: 1px solid var(--cafe-border);
+  background: #151b24;
+}
+
+.cafe-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-inline: 16px;
+  border-bottom: 1px solid var(--cafe-border);
+  padding: 20px 2px;
+}
+
+.cafe-sidebar-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  overflow: auto;
+  padding: 16px 12px;
+}
+
+.cafe-sidebar-nav button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 11px 12px;
+  color: var(--color-slate-300);
+  text-align: start;
+  font-size: .875rem;
+  white-space: nowrap;
+  transition: background-color 150ms, color 150ms;
+}
+
+.cafe-sidebar-nav .cafe-mobile-logout {
+  display: none;
+}
+
+.cafe-sidebar-nav svg {
+  flex: none;
+  color: var(--color-slate-400);
+}
+
+.cafe-sidebar-nav button:hover {
+  background: #202837;
+  color: white;
+}
+
+.cafe-sidebar-nav button[aria-current="page"] {
+  border-color: #554534;
+  background: #362b22;
+  color: var(--cafe-accent);
+  font-weight: 700;
+}
+
+.cafe-sidebar-nav button[aria-current="page"] svg {
+  color: inherit;
+}
+
+.cafe-sidebar-footer {
+  display: grid;
+  gap: 11px;
+  border-top: 1px solid var(--cafe-border);
+  padding: 14px 13px;
+}
+
+.cafe-sidebar-status,
+.cafe-sidebar-shift {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-slate-400);
+  font-size: .6875rem;
+}
+
+.cafe-sidebar-status > span:first-child {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--cafe-accent);
+}
+
+.cafe-sidebar-status > span[data-connected="true"] {
+  background: var(--color-emerald-400);
+}
+
+.cafe-sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cafe-avatar {
+  display: grid;
+  width: 33px;
+  height: 33px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  background: #362b22;
+  color: var(--cafe-accent);
+  font-weight: 700;
+}
+
+.cafe-sidebar-logout {
+  justify-content: flex-start;
+  white-space: nowrap;
+  font-size: .75rem;
+}
+
+.cafe-page-heading {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--cafe-border);
+}
+
+.cafe-module {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  overflow: auto;
+  padding: clamp(13px, 1.5vw, 23px);
+}
+
+.cafe-module table th {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cafe-module table :is(th, td) {
+  padding-block: .75rem;
+}
+
+.cafe-module table tbody tr:hover {
+  background: #a9b9d10a;
+}
+
+.cafe-pos {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cafe-pos > .cafe-page-heading {
+  margin-bottom: 0;
+  padding-bottom: 1px;
+  border: 0;
+}
+
+.cafe-register-strip,
+.cafe-report-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  gap: 10px;
+}
+
+.cafe-report-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  margin-bottom: 18px;
+}
+
+.cafe-register-metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 13px;
+}
+
+.cafe-register-metric > :last-child {
+  flex-shrink: 0;
 }
 
 .cafe-pos-grid {
   display: grid;
-  height: 100%;
+  flex: 1;
   min-height: 0;
-  gap: 0.75rem;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.cafe-catalog,
+.cafe-ticket {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cafe-catalog-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px;
+}
+
+.cafe-catalog-tools {
+  display: flex;
+  flex: 1 1 275px;
+  max-width: 390px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.cafe-category-list {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--cafe-border);
+  padding: 3px 14px 11px;
+}
+
+.cafe-category-list button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--cafe-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: .75rem;
+  white-space: nowrap;
+  transition: background-color 150ms, color 150ms;
+}
+
+.cafe-category-list button:hover,
+.cafe-category-list button[aria-pressed="true"] {
+  border-color: #68523b;
+  color: var(--cafe-accent);
+  background: #362b22;
+}
+
+.cafe-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr));
+  align-content: start;
+  gap: 10px;
+  overflow: auto;
+  padding: 14px;
+}
+
+.cafe-products-compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 7px;
+}
+
+.cafe-product {
+  min-height: 104px;
+}
+
+.cafe-product-add {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--color-slate-800);
+  color: var(--cafe-accent);
+  line-height: 1;
+}
+
+.cafe-ticket > header,
+.cafe-ticket-footer {
+  flex: none;
+}
+
+.cafe-ticket-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
   overflow: auto;
 }
 
-@container (min-width: 600px) {
+.cafe-ticket-items {
+  flex: 1 0 132px;
+  overflow: auto;
+}
+
+.cafe-ticket-empty {
+  display: grid;
+  justify-items: center;
+  border: 1px dashed var(--cafe-border);
+  border-radius: 10px;
+  padding: 14px 8px;
+  text-align: center;
+  font-size: .875rem;
+}
+
+.cafe-ticket-empty > span {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 5px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--color-slate-800);
+  color: var(--cafe-accent);
+}
+
+.cafe-ticket-controls,
+.cafe-ticket-footer {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  border-top: 1px solid var(--cafe-border);
+  background: var(--cafe-card);
+  padding: 12px;
+}
+
+.cafe-report-detail {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+}
+
+.cafe-report-detail > div {
+  min-width: 0;
+}
+
+.cafe-ticket-jump {
+  font-size: .75rem;
+}
+
+.cafe-ticket:focus-visible {
+  outline: 2px solid var(--cafe-accent);
+  outline-offset: 2px;
+}
+
+.cafe-hall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.cafe-hall-grid button {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  border: 1px solid var(--cafe-border);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--cafe-card);
+  color: var(--color-slate-300);
+  text-align: start;
+  font-size: .875rem;
+  transition: border-color 150ms, background-color 150ms;
+}
+
+.cafe-hall-grid button:hover,
+.cafe-hall-grid button[data-open="true"] {
+  border-color: #68523b;
+  background: #362b22;
+  color: var(--cafe-accent);
+}
+
+@container (min-width: 685px) {
+  .cafe-ticket-jump {
+    display: none;
+  }
+
+  .cafe-register-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .cafe-pos-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 35%);
-    grid-template-rows: auto minmax(0, 1fr);
-    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 36%);
   }
 
-  .cafe-pos-grid > aside {
-    grid-column: 1 / -1;
-  }
-
-  .cafe-pos-grid > section:last-child {
-    overflow-y: auto;
+  .cafe-pos {
+    height: 100%;
+    min-height: 470px;
   }
 }
 
-@container (min-width: 760px) {
-  .cafe-pos-grid {
-    grid-template-columns: minmax(155px, 17%) minmax(0, 1fr) minmax(310px, 34%);
-    grid-template-rows: minmax(0, 1fr);
+@container (min-width: 930px) {
+  .cafe-report-detail {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
+}
 
-  .cafe-pos-grid > aside {
-    grid-column: auto;
-  }
-
-  .cafe-pos-grid > aside > .cafe-category-list {
+@media (max-width: 800px) {
+  .cafe-shell {
     flex-direction: column;
   }
+
+  .cafe-sidebar {
+    flex: none;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--cafe-border);
+  }
+
+  .cafe-sidebar-brand,
+  .cafe-sidebar-footer {
+    display: none;
+  }
+
+  .cafe-sidebar-nav {
+    flex-direction: row;
+    padding: 7px 10px;
+  }
+
+  .cafe-sidebar-nav button {
+    padding: 8px;
+    font-size: .75rem;
+  }
+
+  .cafe-sidebar-nav button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .cafe-sidebar-nav .cafe-mobile-logout {
+    display: flex;
+  }
 }
 
-/* اسکرول‌بار ظریف و یکپارچه */
+@media (max-width: 540px) {
+  .cafe-register-metric {
+    padding: 8px 10px;
+  }
+
+  .cafe-register-metric > :last-child:not(button) {
+    display: none;
+  }
+
+  .cafe-products {
+    max-height: 43dvh;
+  }
+
+  .cafe-ticket-items {
+    max-height: 200px;
+  }
+}
+
+.cafe-login {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  background: #f8f4ed;
+  color: #251b16;
+  color-scheme: light;
+}
+
+.cafe-login-content {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto 1fr auto;
+  gap: 30px;
+  padding: clamp(22px, 4vw, 62px);
+}
+
+.cafe-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cafe-login-main {
+  width: min(100%, 404px);
+  align-self: center;
+  justify-self: center;
+  padding-block: 18px;
+}
+
+.cafe-login-main h1 {
+  font-size: clamp(1.75rem, 3.1vw, 3rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.cafe-login-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 26px 0 20px;
+  border: 1px solid #e0d7cb;
+  border-radius: 11px;
+  padding: 4px;
+  background: #eee7dd;
+}
+
+.cafe-login-modes button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #665950;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.cafe-login-modes button:hover,
+.cafe-login-modes button[aria-pressed="true"] {
+  border-color: #e1d7ca;
+  background: #fffcf7;
+  color: #38261b;
+}
+
+.cafe-login-password {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #cebdac;
+  border-radius: 9px;
+  padding-inline: 12px 7px;
+  color: #73543d;
+  background: #fffdfa;
+}
+
+.cafe-login-password:focus-within {
+  border-color: #8b6244;
+  box-shadow: 0 0 0 3px #ab806532;
+}
+
+.cafe-login-password input {
+  flex: 1;
+  min-width: 0;
+  padding-block: 13px;
+  color: #251b16;
+  outline: 0;
+}
+
+.cafe-login-password input::placeholder {
+  color: #766657;
+  font-size: .875rem;
+}
+
+.cafe-login-password button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.cafe-login-password button:hover {
+  background: #eee7dd;
+}
+
+.cafe-login-submit {
+  width: 100%;
+  min-height: 49px;
+  border-radius: 9px;
+  color: #fffaf1;
+  background: #38271d;
+  font-weight: 700;
+  transition: background-color 150ms;
+}
+
+.cafe-login-submit:hover {
+  background: #584033;
+}
+
+.cafe-login-submit:disabled {
+  opacity: .65;
+}
+
+.cafe-login-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid #dfd4c7;
+  padding-top: 14px;
+  color: #6b6057;
+  font-size: .75rem;
+}
+
+.cafe-login-photo {
+  position: sticky;
+  top: 0;
+  display: none;
+  min-width: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: #20130f;
+}
+
+.cafe-login-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 56%;
+}
+
+@media (min-width: 850px) {
+  .cafe-login {
+    grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+  }
+
+  .cafe-login-photo {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe-shell *,
+  .cafe-login * {
+    transition-duration: 0s !important;
+  }
+}
+
 .custom-scrollbar::-webkit-scrollbar,
 .cafe-panel::-webkit-scrollbar {
   width: 6px;
@@ -99,6 +743,16 @@
   body {
     background: #ffffff !important;
     color: #0f172a !important;
+  }
+  .cafe-shell,
+  .cafe-workspace,
+  .cafe-module {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    background: white;
+    color-scheme: light;
   }
   .no-print {
     display: none !important;

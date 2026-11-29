@@ -16,6 +16,7 @@ import {
 
 const API_BASE = process.env.NEXT_PUBLIC_CAFE_ONE_API_BASE ?? "http://localhost:8080";
 const shiftMoney = new Intl.NumberFormat("fa-IR");
+const defaultTableNumbers = Array.from({ length: 12 }, (_, index) => index + 1);
 
 type ApiFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -319,19 +320,6 @@ const IconTakeaway = ({ className = "h-4 w-4" }: { className?: string }) => (
   </SvgIcon>
 );
 
-const IconCoffeeBeans = ({ className = "h-8 w-8" }: { className?: string }) => (
-  <svg viewBox="0 0 36 32" fill="none" aria-hidden="true" className={className}>
-    <g transform="rotate(-24 11 16)">
-      <ellipse cx="11" cy="16" rx="7.2" ry="10.2" fill="#3B1F14" />
-      <path d="M11 6.5c-1.8 3.2-1.8 6.4 0 9.5s1.8 6.3 0 9.5" stroke="#FAF3EB" strokeWidth="1.9" strokeLinecap="round" />
-    </g>
-    <g transform="rotate(18 24 14)">
-      <ellipse cx="24" cy="14" rx="6.6" ry="9.4" fill="#C87D3B" />
-      <path d="M24 5.2c-1.6 3-1.6 5.9 0 8.8s1.6 5.8 0 8.8" stroke="#FFFDF9" strokeWidth="1.8" strokeLinecap="round" />
-    </g>
-  </svg>
-);
-
 const IconLock = ({ className = "h-5 w-5" }: { className?: string }) => (
   <SvgIcon className={className}>
     <rect x="4" y="11" width="16" height="10" rx="2.5" />
@@ -361,10 +349,10 @@ function CafePageHeading({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+    <header className="cafe-page-heading">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-white md:text-2xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-slate-400">{description}</p>}
+        <h1 className="text-2xl font-bold text-white">{title}</h1>
+        {description && <p className="mt-1.5 text-sm leading-6 text-slate-400">{description}</p>}
       </div>
       {children}
     </header>
@@ -501,6 +489,10 @@ function PersianDatePicker({
   );
 }
 
+function getTableNumbers(openOrders: ActiveTableOrder[]) {
+  return [...new Set([...defaultTableNumbers, ...openOrders.map(order => order.tableNumber)])].sort((a, b) => a - b);
+}
+
 function TodayRegisterStrip({
   summary,
   onRefresh,
@@ -511,13 +503,13 @@ function TodayRegisterStrip({
   return (
     <section
       aria-label="وضعیت صندوق امروز"
-      className="grid shrink-0 grid-cols-2 gap-2.5 lg:grid-cols-4"
+      className="cafe-register-strip"
     >
-      <div className="flex items-center justify-between rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/50 to-slate-900/90 px-4 py-3">
+      <div className="cafe-card cafe-register-metric">
         <div>
           <p className="text-xs text-slate-400">دریافتی کارت‌خوان امروز</p>
           <p className="mt-1 text-lg font-black text-indigo-300 tabular-nums">
-            {shiftMoney.format(summary?.todayCard ?? 0)}{" "}
+            {summary ? shiftMoney.format(summary.todayCard) : "—"}{" "}
             <span className="text-xs font-normal text-slate-400">تومان</span>
           </p>
         </div>
@@ -526,11 +518,11 @@ function TodayRegisterStrip({
         </span>
       </div>
 
-      <div className="flex items-center justify-between rounded-2xl border border-teal-500/20 bg-gradient-to-br from-teal-950/50 to-slate-900/90 px-4 py-3">
+      <div className="cafe-card cafe-register-metric">
         <div>
           <p className="text-xs text-slate-400">دریافتی نقدی امروز</p>
           <p className="mt-1 text-lg font-black text-teal-300 tabular-nums">
-            {shiftMoney.format(summary?.todayCash ?? 0)}{" "}
+            {summary ? shiftMoney.format(summary.todayCash) : "—"}{" "}
             <span className="text-xs font-normal text-slate-400">تومان</span>
           </p>
         </div>
@@ -539,24 +531,24 @@ function TodayRegisterStrip({
         </span>
       </div>
 
-      <div className="flex items-center justify-between rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/45 to-slate-900/90 px-4 py-3">
+      <div className="cafe-card cafe-register-metric">
         <div>
           <p className="text-xs text-slate-400">جمع کل صندوق امروز</p>
           <p className="mt-1 text-lg font-black text-white tabular-nums">
-            {shiftMoney.format(summary?.todayTotal ?? 0)}{" "}
+            {summary ? shiftMoney.format(summary.todayTotal) : "—"}{" "}
             <span className="text-xs font-normal text-slate-400">تومان</span>
           </p>
         </div>
         <span className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-200 tabular-nums">
-          {shiftMoney.format(summary?.todayOrdersCount ?? 0)} فیش
+          {summary ? shiftMoney.format(summary.todayOrdersCount) : "—"} فیش
         </span>
       </div>
 
-      <div className="flex items-center justify-between rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-950/35 to-slate-900/90 px-4 py-3">
+      <div className="cafe-card cafe-register-metric">
         <div>
           <p className="text-xs text-slate-400">میزهای باز سالن</p>
           <p className="mt-1 text-lg font-black text-amber-300 tabular-nums">
-            {shiftMoney.format(summary?.openTablesCount ?? 0)}{" "}
+            {summary ? shiftMoney.format(summary.openTablesCount) : "—"}{" "}
             <span className="text-xs font-normal text-slate-400">میز فعال</span>
           </p>
         </div>
@@ -712,7 +704,7 @@ function Sidebar({
     ...(admin
       ? [
           { id: "inventory", label: "انبار و منو", icon: <IconInventory /> },
-          { id: "reports", label: "گزارشات مالی", icon: <IconReports /> },
+          { id: "reports", label: "گزارش‌های مالی", icon: <IconReports /> },
           { id: "employees", label: "پرسنل و شیفت", icon: <IconUsers /> },
           { id: "settings", label: "تنظیمات سیستم", icon: <IconSettings /> },
         ]
@@ -722,81 +714,58 @@ function Sidebar({
   const initialChar = currentUser.name.trim().charAt(0) || "ک";
 
   return (
-    <aside className="no-print flex w-64 shrink-0 flex-col border-l border-slate-800/90 bg-slate-950/90 backdrop-blur-xl xl:w-72">
-      <div className="border-b border-slate-800/90 p-4 xl:p-5">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-slate-950 shadow-md shadow-amber-950/50">
-            <IconBrandMark className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-lg font-black tracking-tight text-white">کافه وان</p>
-            <p className="text-[11px] font-medium text-slate-400">سیستم یکپارچه مدیریت کافه</p>
-          </div>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-slate-800/90 bg-slate-900/75 px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-amber-500/30 bg-amber-500/15 text-sm font-bold text-amber-300">
-                {initialChar}
-              </span>
-              <p className="truncate text-sm font-bold text-slate-100">{currentUser.name}</p>
-            </div>
-            <span className="shrink-0 rounded-md border border-slate-700/80 bg-slate-950/80 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-              {ROLE_LABELS[currentUser.role] ?? "پرسنل"}
-            </span>
-          </div>
-          {currentUser.checkedInAt && (
-            <div className="mt-2.5 flex items-center justify-between gap-1.5 whitespace-nowrap border-t border-slate-800/90 pt-2 text-[11px] tabular-nums">
-              <span className="inline-flex shrink-0 items-center gap-1 text-slate-400">
-                <IconClock className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                <span>شروع شیفت:</span>
-              </span>
-              <span className="rounded-md border border-emerald-500/25 bg-emerald-950/60 px-2 py-0.5 font-bold text-emerald-300">
-                {formatCafeDateTime(currentUser.checkedInAt)}
-              </span>
-            </div>
-          )}
+    <aside className="cafe-sidebar no-print">
+      <div className="cafe-sidebar-brand">
+        <span className="cafe-brand-mark"><IconBrandMark className="h-5 w-5" /></span>
+        <div>
+          <p className="text-base font-bold text-white">کافه وان</p>
+          <p className="mt-0.5 text-xs text-slate-400">مدیریت فروش و عملیات</p>
         </div>
       </div>
 
-      <nav aria-label="منوی اصلی" className="custom-scrollbar flex-1 space-y-1.5 overflow-auto p-3.5">
-        {entries.map(entry => {
-          const active = activeTab === entry.id;
-          return (
-            <button
-              key={entry.id}
-              type="button"
-              aria-current={active ? "page" : undefined}
-              onClick={() => setActiveTab(entry.id)}
-              className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-right text-sm transition-all ${
-                active
-                  ? "border border-amber-500/40 bg-gradient-to-l from-amber-500/20 via-amber-500/10 to-slate-900/90 font-bold text-amber-200 shadow-md shadow-amber-950/30"
-                  : "border border-transparent text-slate-300 hover:border-slate-800 hover:bg-slate-900 hover:text-white"
-              }`}
-            >
-              <span className={active ? "text-amber-400" : "text-slate-400"}>{entry.icon}</span>
-              <span>{entry.label}</span>
-            </button>
-          );
-        })}
+      <nav aria-label="منوی اصلی" className="cafe-sidebar-nav custom-scrollbar">
+        {entries.map(entry => (
+          <button
+            key={entry.id}
+            type="button"
+            aria-current={activeTab === entry.id ? "page" : undefined}
+            onClick={() => setActiveTab(entry.id)}
+          >
+            {entry.icon}
+            <span>{entry.label}</span>
+          </button>
+        ))}
+        <button type="button" className="cafe-mobile-logout" disabled={leaving} onClick={handleLogout}>
+          <IconLogout />
+          <span>{leaving ? "در حال ثبت…" : "پایان شیفت و خروج"}</span>
+        </button>
       </nav>
 
-      <div className="border-t border-slate-800/90 p-4">
-        <p className="mb-3 flex items-center gap-2 text-xs text-slate-400">
-          <span
-            aria-hidden="true"
-            className={`inline-block h-2 w-2 rounded-full ${
-              apiStatus === "متصل" ? "bg-emerald-400" : "bg-amber-400 animate-pulse"
-            }`}
-          />
-          <span>وضعیت سرور: {apiStatus}</span>
-        </p>
+      <div className="cafe-sidebar-footer">
+        <div className="cafe-sidebar-status" role="status">
+          <span aria-hidden="true" data-connected={apiStatus === "متصل"} />
+          <span>{apiStatus === "متصل" ? "اتصال به سرور برقرار است" : apiStatus}</span>
+        </div>
+        <div className="cafe-sidebar-account">
+          <span className="cafe-avatar" aria-hidden="true">{initialChar}</span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-white">{currentUser.name}</p>
+            <p className="text-xs text-slate-400">{ROLE_LABELS[currentUser.role] ?? "پرسنل"}</p>
+          </div>
+        </div>
+        {currentUser.checkedInAt && (
+          <div className="cafe-sidebar-shift">
+            <IconClock className="h-3.5 w-3.5 shrink-0" />
+            <span>شروع شیفت</span>
+            <span className="me-auto whitespace-nowrap font-medium tabular-nums">{formatCafeDateTime(currentUser.checkedInAt)}</span>
+          </div>
+        )}
         <button
           type="button"
           disabled={leaving}
           onClick={handleLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-rose-500/40 hover:bg-rose-950/40 hover:text-rose-200 disabled:opacity-50"
+          className="cafe-secondary cafe-sidebar-logout"
+          aria-label="پایان شیفت و خروج"
         >
           <IconLogout className="h-4 w-4" />
           <span>{leaving ? "در حال ثبت…" : "پایان شیفت و خروج"}</span>
@@ -907,71 +876,36 @@ function POSView({
     [activeTables, orderType, parsedTable]
   );
 
-  const quickTableNumbers = useMemo(() => {
-    const nums = new Set<number>([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    activeTables.forEach(t => nums.add(t.tableNumber));
-    return Array.from(nums).sort((a, b) => a - b);
-  }, [activeTables]);
+  const quickTableNumbers = useMemo(() => getTableNumbers(activeTables), [activeTables]);
 
   const locked = Boolean(pendingOrder) || isSubmitting;
-  const button = (selected: boolean) =>
-    `rounded-xl border px-3 py-2 text-sm text-right transition-colors ${
-      selected
-        ? "border-amber-500/40 bg-amber-500/15 font-bold text-amber-200 shadow-sm"
-        : "border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:bg-slate-800/80"
-    }`;
-
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="cafe-pos">
+      <CafePageHeading title="صندوق فروش" description="ثبت سفارش سالن و فروش بیرون‌بر">
+        {totalCartItems > 0 && (
+          <button
+            type="button"
+            className="cafe-secondary cafe-ticket-jump"
+            onClick={() => document.getElementById("current-ticket")?.focus()}
+          >
+            <IconPos className="h-4 w-4" />
+            فیش جاری · {shiftMoney.format(totalCartItems)} قلم
+          </button>
+        )}
+      </CafePageHeading>
       <TodayRegisterStrip summary={todaySummary} onRefresh={refreshTodaySummary} />
 
-      <div className="cafe-pos-grid min-h-0 flex-1">
-        <aside className="cafe-panel custom-scrollbar min-h-0 overflow-auto p-3">
-          <h2 className="mb-3 border-b border-slate-800 pb-2 text-xs font-bold tracking-wide text-slate-400">
-            دسته‌بندی منو
-          </h2>
-          <div className="cafe-category-list flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={`flex items-center justify-between ${button(selectedPosCategory === "all")}`}
-              onClick={() => {
-                setSelectedPosCategory("all");
-                setShowAllProducts(false);
-              }}
-            >
-              <span>همه موارد</span>
-              <span className="text-xs opacity-75 tabular-nums">{shiftMoney.format(activeProducts.length)}</span>
-            </button>
-            {categories.map(category => {
-              const count = categoryCounts.get(category.id) ?? 0;
-              return (
-                <button
-                  type="button"
-                  key={category.id}
-                  className={`flex items-center justify-between ${button(selectedPosCategory === category.id)}`}
-                  onClick={() => {
-                    setSelectedPosCategory(category.id);
-                    setShowAllProducts(false);
-                  }}
-                >
-                  <span className="truncate">{category.name}</span>
-                  <span className="text-xs opacity-75 tabular-nums">{shiftMoney.format(count)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
-
-        <section className="cafe-panel flex min-h-0 min-w-0 flex-col overflow-hidden">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-4">
+      <div className="cafe-pos-grid">
+        <section className="cafe-panel cafe-catalog">
+          <header className="cafe-catalog-header">
             <div className="flex items-center gap-3">
-              <h1 className="text-lg font-bold text-white">منوی سفارش</h1>
+              <h2 className="text-lg font-bold text-white">منوی سفارش</h2>
               <span className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-300 tabular-nums">
                 {shiftMoney.format(visibleProducts.length)} محصول
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1 sm:w-64">
+            <div className="cafe-catalog-tools">
+              <div className="relative min-w-0 flex-1">
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">
                   <IconSearch />
                 </span>
@@ -997,6 +931,7 @@ function POSView({
               <button
                 type="button"
                 onClick={() => setCompactPosView(v => !v)}
+                aria-pressed={compactPosView}
                 className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
                   compactPosView
                     ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
@@ -1007,12 +942,42 @@ function POSView({
               </button>
             </div>
           </header>
+          <div className="cafe-category-list custom-scrollbar" role="group" aria-label="دسته‌بندی منو">
+            <button
+              type="button"
+              aria-pressed={selectedPosCategory === "all"}
+              onClick={() => {
+                setSelectedPosCategory("all");
+                setShowAllProducts(false);
+              }}
+            >
+              <span>همه محصولات</span>
+              <span className="text-xs opacity-75 tabular-nums">{shiftMoney.format(activeProducts.length)}</span>
+            </button>
+            {categories.map(category => {
+              const count = categoryCounts.get(category.id) ?? 0;
+              return (
+                <button
+                  type="button"
+                  key={category.id}
+                  aria-pressed={selectedPosCategory === category.id}
+                  onClick={() => {
+                    setSelectedPosCategory(category.id);
+                    setShowAllProducts(false);
+                  }}
+                >
+                  <span className="truncate">{category.name}</span>
+                  <span className="text-xs opacity-75 tabular-nums">{shiftMoney.format(count)}</span>
+                </button>
+              );
+            })}
+          </div>
 
           <div
             className={
               compactPosView
-                ? "custom-scrollbar grid content-start gap-2 overflow-auto p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-                : "custom-scrollbar grid content-start gap-3 overflow-auto p-3.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                ? "cafe-products custom-scrollbar cafe-products-compact"
+                : "cafe-products custom-scrollbar"
             }
           >
             {displayedProducts.map(product => {
@@ -1055,7 +1020,7 @@ function POSView({
                   key={product.id}
                   disabled={locked}
                   onClick={() => addToCart(product)}
-                  className={`group flex flex-col justify-between rounded-2xl border p-3.5 text-right transition-all disabled:opacity-60 ${
+                  className={`group cafe-product flex flex-col justify-between rounded-xl border p-3.5 text-right transition-colors disabled:opacity-60 ${
                     inCartQty > 0
                       ? "border-amber-500/50 bg-amber-950/15 hover:bg-amber-950/25"
                       : "border-slate-800 bg-slate-950/75 hover:border-amber-500/40 hover:bg-slate-900"
@@ -1070,7 +1035,7 @@ function POSView({
                         در فیش: {shiftMoney.format(inCartQty)}
                       </span>
                     ) : (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500/40 transition-colors group-hover:bg-emerald-400" />
+                      <span aria-hidden="true" className="cafe-product-add">+</span>
                     )}
                   </div>
                   <span className="block break-words text-sm font-bold text-white">{product.name}</span>
@@ -1100,10 +1065,11 @@ function POSView({
           </div>
         </section>
 
-        <section className="cafe-panel flex min-h-0 flex-col overflow-hidden">
+        <section id="current-ticket" tabIndex={-1} className="cafe-panel cafe-ticket">
           <header className="flex items-center justify-between border-b border-slate-800 bg-slate-950/60 p-4">
             <div className="flex items-center gap-2">
-              <h2 className="font-bold text-white">فیش جاری</h2>
+              <IconPos className="h-5 w-5 text-amber-300" />
+              <h2 className="text-base font-bold text-white">فیش جاری</h2>
               {totalCartItems > 0 && (
                 <span className="rounded-lg border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-200 tabular-nums">
                   {shiftMoney.format(totalCartItems)} قلم
@@ -1121,175 +1087,186 @@ function POSView({
             )}
           </header>
 
-          <div className="custom-scrollbar flex-1 space-y-2 overflow-auto p-3">
-            {cart.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center text-xs text-slate-400">
-                برای افزودن به فیش، یک محصول را از منو انتخاب کنید.
-              </div>
-            )}
-            {cart.map(item => (
-              <div
-                key={item.product.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-950/75 p-2.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">{item.product.name}</p>
-                  <p className="mt-0.5 text-xs text-emerald-300 tabular-nums">
-                    {shiftMoney.format(item.product.price * item.quantity)} تومان
-                    {item.quantity > 1 && (
-                      <span className="ms-1.5 text-slate-400">({shiftMoney.format(item.product.price)})</span>
-                    )}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="کم کردن تعداد"
-                    disabled={locked}
-                    onClick={() => removeFromCart(item.product.id)}
-                    className="h-8 w-8 rounded-lg border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    −
-                  </button>
-                  <span className="w-6 text-center text-sm font-bold text-white tabular-nums">
-                    {shiftMoney.format(item.quantity)}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="افزایش تعداد"
-                    disabled={locked}
-                    onClick={() => addToCart(item.product)}
-                    className="h-8 w-8 rounded-lg border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-3 border-t border-slate-800 bg-slate-950/50 p-4">
-            <fieldset disabled={locked} className="space-y-3 disabled:opacity-50">
-              <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-800 bg-slate-950/90 p-1.5">
-                <button
-                  type="button"
-                  onClick={() => setOrderType("TAKEAWAY")}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
-                    orderType === "TAKEAWAY"
-                      ? "border border-emerald-500/40 bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md"
-                      : "border border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-                  }`}
-                >
-                  <IconTakeaway className="h-4 w-4" />
-                  <span>بیرون‌بر</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrderType("DINE_IN")}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs transition-all ${
-                    orderType === "DINE_IN"
-                      ? "border border-amber-500/40 bg-gradient-to-br from-amber-500 to-orange-600 font-black text-slate-950 shadow-md"
-                      : "border border-transparent font-bold text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-                  }`}
-                >
-                  <IconTables className="h-4 w-4" />
-                  <span>سالن و میز</span>
-                </button>
-              </div>
-
-              {orderType === "DINE_IN" ? (
-                <div className="space-y-2.5 rounded-2xl border border-amber-500/25 bg-slate-900/80 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-300">انتخاب شماره میز سالن</span>
-                    <div className="flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-950 p-0.5">
-                      <button
-                        type="button"
-                        aria-label="کاهش شماره میز"
-                        onClick={() => {
-                          const next = parsedTable > 1 ? parsedTable - 1 : 1;
-                          setTableNumber(String(next));
-                        }}
-                        className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-slate-300 transition hover:bg-slate-800 hover:text-white"
-                      >
-                        −
-                      </button>
-                      <span className="min-w-[68px] px-1.5 text-center text-xs font-bold text-amber-300 tabular-nums">
-                        {parsedTable > 0 ? `میز ${shiftMoney.format(parsedTable)}` : "انتخاب نشده"}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="افزایش شماره میز"
-                        onClick={() => {
-                          const next = parsedTable >= 1 ? parsedTable + 1 : 1;
-                          setTableNumber(String(next));
-                        }}
-                        className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-slate-300 transition hover:bg-slate-800 hover:text-white"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {quickTableNumbers.map(num => {
-                      const isOpen = activeTables.some(t => t.tableNumber === num);
-                      const isSelected = parsedTable === num;
-                      return (
-                        <button
-                          key={num}
-                          type="button"
-                          onClick={() => setTableNumber(String(num))}
-                          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 transition-all ${
-                            isSelected
-                              ? "border-amber-400 bg-amber-500 font-black text-slate-950 shadow-md shadow-amber-950/40"
-                              : isOpen
-                                ? "border-amber-500/40 bg-amber-950/60 text-amber-200 hover:bg-amber-900/60"
-                                : "border-slate-800 bg-slate-950/80 text-slate-300 hover:border-slate-700 hover:bg-slate-800"
-                          }`}
-                        >
-                          <span className="text-xs font-bold tabular-nums">میز {shiftMoney.format(num)}</span>
-                          <span className="text-[10px] opacity-80">{isOpen ? "باز" : "خالی"}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {matchingOpenTable && (
-                    <p className="rounded-xl border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-200 tabular-nums">
-                      میز باز · مانده فعلی: {shiftMoney.format(matchingOpenTable.totalAmount)} تومان — به فاکتور میز اضافه می‌شود
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("CARD")}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs transition-all ${
-                      paymentMethod === "CARD"
-                        ? "border-indigo-400/50 bg-gradient-to-br from-indigo-600 to-violet-600 font-bold text-white shadow-md"
-                        : "border-slate-800 bg-slate-900/80 font-semibold text-slate-300 hover:border-slate-700 hover:text-white"
-                    }`}
-                  >
-                    <IconCard className="h-4 w-4" />
-                    <span>کارت‌خوان</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("CASH")}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs transition-all ${
-                      paymentMethod === "CASH"
-                        ? "border-emerald-400/50 bg-gradient-to-br from-emerald-600 to-teal-600 font-bold text-white shadow-md"
-                        : "border-slate-800 bg-slate-900/80 font-semibold text-slate-300 hover:border-slate-700 hover:text-white"
-                    }`}
-                  >
-                    <IconCash className="h-4 w-4" />
-                    <span>دریافت نقدی</span>
-                  </button>
+          <div className="cafe-ticket-body custom-scrollbar">
+            <div className="cafe-ticket-items custom-scrollbar space-y-2 p-3">
+              {cart.length === 0 && (
+                <div className="cafe-ticket-empty">
+                  <span><IconPos className="h-5 w-5" /></span>
+                  <p className="font-bold text-slate-200">فیش خالی است</p>
+                  <p className="mt-1 text-xs text-slate-400">برای شروع از منو محصول انتخاب کنید.</p>
                 </div>
               )}
-            </fieldset>
+              {cart.map(item => (
+                <div
+                  key={item.product.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/90 bg-slate-950/75 p-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-white">{item.product.name}</p>
+                    <p className="mt-0.5 text-xs text-emerald-300 tabular-nums">
+                      {shiftMoney.format(item.product.price * item.quantity)} تومان
+                      {item.quantity > 1 && (
+                        <span className="ms-1.5 text-slate-400">({shiftMoney.format(item.product.price)})</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="کم کردن تعداد"
+                      disabled={locked}
+                      onClick={() => removeFromCart(item.product.id)}
+                      className="h-8 w-8 rounded-lg border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      −
+                    </button>
+                    <span className="w-6 text-center text-sm font-bold text-white tabular-nums">
+                      {shiftMoney.format(item.quantity)}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="افزایش تعداد"
+                      disabled={locked}
+                      onClick={() => addToCart(item.product)}
+                      className="h-8 w-8 rounded-lg border border-slate-700 bg-slate-900 text-sm font-bold text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
 
+            <div className="cafe-ticket-controls">
+              <fieldset disabled={locked} className="space-y-3 disabled:opacity-50">
+                <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-800 bg-slate-950/90 p-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={orderType === "TAKEAWAY"}
+                    onClick={() => setOrderType("TAKEAWAY")}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+                      orderType === "TAKEAWAY"
+                        ? "border border-emerald-500/40 bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md"
+                        : "border border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                    }`}
+                  >
+                    <IconTakeaway className="h-4 w-4" />
+                    <span>بیرون‌بر</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={orderType === "DINE_IN"}
+                    onClick={() => setOrderType("DINE_IN")}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs transition-all ${
+                      orderType === "DINE_IN"
+                        ? "border border-amber-500/40 bg-gradient-to-br from-amber-500 to-orange-600 font-black text-slate-950 shadow-md"
+                        : "border border-transparent font-bold text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                    }`}
+                  >
+                    <IconTables className="h-4 w-4" />
+                    <span>سالن و میز</span>
+                  </button>
+                </div>
+
+                {orderType === "DINE_IN" ? (
+                  <div className="space-y-2.5 rounded-2xl border border-amber-500/25 bg-slate-900/80 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-300">انتخاب شماره میز سالن</span>
+                      <div className="flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-950 p-0.5">
+                        <button
+                          type="button"
+                          aria-label="کاهش شماره میز"
+                          onClick={() => {
+                            const next = parsedTable > 1 ? parsedTable - 1 : 1;
+                            setTableNumber(String(next));
+                          }}
+                          className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                        >
+                          −
+                        </button>
+                        <span className="min-w-[68px] px-1.5 text-center text-xs font-bold text-amber-300 tabular-nums">
+                          {parsedTable > 0 ? `میز ${shiftMoney.format(parsedTable)}` : "انتخاب نشده"}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="افزایش شماره میز"
+                          onClick={() => {
+                            const next = parsedTable >= 1 ? parsedTable + 1 : 1;
+                            setTableNumber(String(next));
+                          }}
+                          className="grid h-7 w-7 place-items-center rounded-lg text-sm font-bold text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {quickTableNumbers.map(num => {
+                        const isOpen = activeTables.some(t => t.tableNumber === num);
+                        const isSelected = parsedTable === num;
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => setTableNumber(String(num))}
+                            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 transition-all ${
+                              isSelected
+                                ? "border-amber-400 bg-amber-500 font-black text-slate-950 shadow-md shadow-amber-950/40"
+                                : isOpen
+                                  ? "border-amber-500/40 bg-amber-950/60 text-amber-200 hover:bg-amber-900/60"
+                                  : "border-slate-800 bg-slate-950/80 text-slate-300 hover:border-slate-700 hover:bg-slate-800"
+                            }`}
+                          >
+                            <span className="text-xs font-bold tabular-nums">میز {shiftMoney.format(num)}</span>
+                            <span className="text-[10px] opacity-80">{isOpen ? "باز" : "خالی"}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {matchingOpenTable && (
+                      <p className="rounded-xl border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-200 tabular-nums">
+                        میز باز · مانده فعلی: {shiftMoney.format(matchingOpenTable.totalAmount)} تومان — به فاکتور میز اضافه می‌شود
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={paymentMethod === "CARD"}
+                      onClick={() => setPaymentMethod("CARD")}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs transition-all ${
+                        paymentMethod === "CARD"
+                          ? "border-indigo-400/50 bg-gradient-to-br from-indigo-600 to-violet-600 font-bold text-white shadow-md"
+                          : "border-slate-800 bg-slate-900/80 font-semibold text-slate-300 hover:border-slate-700 hover:text-white"
+                      }`}
+                    >
+                      <IconCard className="h-4 w-4" />
+                      <span>کارت‌خوان</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={paymentMethod === "CASH"}
+                      onClick={() => setPaymentMethod("CASH")}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs transition-all ${
+                        paymentMethod === "CASH"
+                          ? "border-emerald-400/50 bg-gradient-to-br from-emerald-600 to-teal-600 font-bold text-white shadow-md"
+                          : "border-slate-800 bg-slate-900/80 font-semibold text-slate-300 hover:border-slate-700 hover:text-white"
+                      }`}
+                    >
+                      <IconCash className="h-4 w-4" />
+                      <span>دریافت نقدی</span>
+                    </button>
+                  </div>
+                )}
+              </fieldset>
+
+            </div>
+          </div>
+
+          <footer className="cafe-ticket-footer">
             {orderMessage && (
               <p
                 role={orderMessage.kind === "error" ? "alert" : "status"}
@@ -1302,10 +1279,9 @@ function POSView({
                 {orderMessage.text}
               </p>
             )}
-
-            <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2.5">
-              <span className="text-xs font-semibold text-slate-300">جمع قابل پرداخت</span>
-              <span className="text-base font-black text-emerald-400 tabular-nums">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-sm font-medium text-slate-300">جمع قابل پرداخت</span>
+              <span className="text-xl font-bold text-white tabular-nums">
                 {shiftMoney.format(totalAmount)} <span className="text-xs font-normal text-slate-400">تومان</span>
               </span>
             </div>
@@ -1314,11 +1290,7 @@ function POSView({
               type="button"
               onClick={submitOrder}
               disabled={(!pendingOrder && cart.length === 0) || isSubmitting}
-              className={`w-full rounded-xl bg-gradient-to-r px-3 py-3 text-sm transition disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-400 disabled:shadow-none ${
-                orderType === "DINE_IN"
-                  ? "from-amber-500 to-orange-600 font-black text-slate-950 shadow-lg shadow-amber-950/40 hover:from-amber-400 hover:to-orange-500"
-                  : "from-emerald-600 to-teal-600 font-bold text-white shadow-lg shadow-emerald-950/40 hover:from-emerald-500 hover:to-teal-500"
-              }`}
+              className="cafe-primary w-full py-3"
             >
               {isSubmitting
                 ? "در حال ثبت…"
@@ -1328,7 +1300,7 @@ function POSView({
                     ? "ثبت روی میز"
                     : "ثبت فروش"}
             </button>
-          </div>
+          </footer>
         </section>
       </div>
     </div>
@@ -1369,11 +1341,12 @@ function TablesView({
   checkoutTable: () => Promise<void>;
   onRequestReverse: (target: ReversalTarget) => void;
 }) {
+  const ordersByTable = new Map(activeTables.map(order => [order.tableNumber, order]));
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <TodayRegisterStrip summary={todaySummary} onRefresh={refreshTodaySummary} />
 
-      <section className="cafe-panel flex min-h-0 flex-1 flex-col p-5">
+      <section className="cafe-panel cafe-module min-h-0 flex-1">
         <CafePageHeading title="سالن و میزها" description={`${shiftMoney.format(activeTables.length)} میز در انتظار تسویه`}>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={checkingOut} onClick={() => startTableOrder()} className="cafe-primary">
@@ -1401,10 +1374,32 @@ function TablesView({
               {tableError}
             </p>
           )}
-          {activeTables.length === 0 && !tablesLoading && !tableError && (
-            <div className="rounded-2xl border border-dashed border-slate-700 p-10 text-center text-sm text-slate-400">
-              میز بازی وجود ندارد. برای ثبت سفارش سالن، دکمه «سفارش میز جدید» را بزنید.
+          {!tablesLoading && !tableError && (
+            <div className="cafe-hall-grid" role="group" aria-label="وضعیت میزهای سالن">
+              {getTableNumbers(activeTables).map(number => {
+                const order = ordersByTable.get(number);
+                return (
+                  <button
+                    key={number}
+                    type="button"
+                    data-open={Boolean(order)}
+                    onClick={() => {
+                      if (order) document.getElementById(`active-table-${order.id}`)?.focus();
+                      else startTableOrder(number);
+                    }}
+                  >
+                    <IconTables className="h-5 w-5" />
+                    <span className="font-bold">میز {shiftMoney.format(number)}</span>
+                    <span className="text-xs">{order ? "در انتظار تسویه" : "آزاد"}</span>
+                  </button>
+                );
+              })}
             </div>
+          )}
+          {activeTables.length === 0 && !tablesLoading && !tableError && (
+            <p className="cafe-card p-4 text-sm text-slate-400">
+              میز بازی وجود ندارد. یکی از میزهای آزاد را برای ثبت سفارش انتخاب کنید.
+            </p>
           )}
           <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {[...activeTables]
@@ -1412,7 +1407,9 @@ function TablesView({
               .map(order => (
                 <article
                   key={order.id}
-                  className="rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-950/25 via-slate-900/90 to-slate-950/95 p-4"
+                  id={`active-table-${order.id}`}
+                  tabIndex={-1}
+                  className="cafe-card p-4 focus:outline-2 focus:outline-amber-300"
                 >
                   <header className="flex items-start justify-between gap-2">
                     <div>
@@ -1971,7 +1968,7 @@ function InventoryView({
   const selectedProductForBom = products.find(p => p.id === bomForm.productId);
 
   return (
-    <div className="cafe-panel flex h-full flex-col overflow-auto p-5">
+    <div className="cafe-panel cafe-module">
       <CafePageHeading title="انبار و منو" description="مدیریت محصولات فروش، دسته‌بندی‌ها، انبار مواد اولیه و فرمولاسیون کسر خودکار">
         <div className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-950/70 p-1">
           {[
@@ -1983,6 +1980,7 @@ function InventoryView({
             <button
               key={id}
               type="button"
+              aria-pressed={subTab === id}
               onClick={() => {
                 clearFeedback();
                 setSubTab(id as typeof subTab);
@@ -2034,7 +2032,7 @@ function InventoryView({
       )}
 
       {subTab === "products" ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
+        <div className="flex flex-col gap-4">
           <form onSubmit={handleAddProduct} className="cafe-card flex shrink-0 flex-wrap items-end gap-3 p-4">
             <div className="min-w-[200px] flex-1 space-y-1.5">
               <label className="text-xs text-slate-400">نام محصول جدید</label>
@@ -2638,7 +2636,7 @@ function InventoryView({
           )}
         </>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden lg:flex-row">
+        <div className="flex flex-col gap-5 xl:flex-row">
           <div className="cafe-card flex flex-col space-y-4 p-5 lg:w-1/3">
             <h3 className="border-b border-slate-800 pb-3 text-base font-bold text-white">اتصال ماده اولیه به محصول</h3>
             <div className="space-y-1.5">
@@ -2866,14 +2864,9 @@ function ReportsView({
     .slice(0, 5);
 
   return (
-    <div className="cafe-panel flex h-full flex-col overflow-auto p-5">
-      <div className="mb-6 flex shrink-0 flex-col items-start justify-between gap-4 xl:flex-row xl:items-center">
-        <div>
-          <h2 className="mb-1 text-2xl font-bold text-white">گزارشات مالی و فروش</h2>
-          <p className="text-sm text-slate-400">تحلیل فروش، مرجوعی‌ها و تفکیک روش‌های پرداخت به تاریخ شمسی</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
+    <div className="cafe-panel cafe-module">
+      <CafePageHeading title="گزارش‌های مالی و فروش" description="فروش، مرجوعی و روش‌های پرداخت در بازه انتخابی">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           {timeFilter === "custom" && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-500/30 bg-slate-950/70 p-2">
               <PersianDatePicker
@@ -2898,7 +2891,7 @@ function ReportsView({
             </div>
           )}
 
-          <div className="flex rounded-xl border border-slate-800 bg-slate-950/80 p-1 shadow-inner">
+          <div className="flex flex-wrap rounded-xl border border-slate-800 bg-slate-950/80 p-1">
             {(
               [
                 ["today", "امروز"],
@@ -2911,6 +2904,7 @@ function ReportsView({
               <button
                 key={key}
                 type="button"
+                aria-pressed={timeFilter === key}
                 onClick={() => {
                   setTimeFilter(key);
                   setVisibleOrderCount(60);
@@ -2933,7 +2927,7 @@ function ReportsView({
             <span>{loading ? "در حال دریافت…" : "به‌روزرسانی"}</span>
           </button>
         </div>
-      </div>
+      </CafePageHeading>
 
       {error && (
         <p role="alert" className="mb-4 shrink-0 rounded-xl border border-rose-500/30 bg-rose-950 p-3 text-sm text-rose-200">
@@ -2941,7 +2935,7 @@ function ReportsView({
         </p>
       )}
 
-      <div className="mb-6 grid shrink-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="cafe-report-metrics">
         <div className="flex flex-col justify-between rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-950/50 to-slate-950/90 p-5">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-slate-400">فروش ناخالص</p>
@@ -2983,13 +2977,14 @@ function ReportsView({
               نقد: {shiftMoney.format(cashRevenue)}
             </span>
           </div>
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full border border-slate-800 bg-slate-900">
+          {validRevenue === 0 && <p className="mb-2 text-xs text-slate-400">پرداختی در این بازه ثبت نشده است.</p>}
+          <div aria-hidden="true" className="flex h-2.5 w-full overflow-hidden rounded-full border border-slate-800 bg-slate-900">
             <div
-              style={{ width: `${validRevenue === 0 ? 50 : (cardRevenue / validRevenue) * 100}%` }}
+              style={{ width: `${validRevenue === 0 ? 0 : (cardRevenue / validRevenue) * 100}%` }}
               className="h-full bg-indigo-500 transition-all"
             />
             <div
-              style={{ width: `${validRevenue === 0 ? 50 : (cashRevenue / validRevenue) * 100}%` }}
+              style={{ width: `${validRevenue === 0 ? 0 : (cashRevenue / validRevenue) * 100}%` }}
               className="h-full bg-teal-500 transition-all"
             />
           </div>
@@ -3010,7 +3005,7 @@ function ReportsView({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden xl:flex-row">
+      <div className="cafe-report-detail">
         <div className="flex flex-[2] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/60">
           <div className="shrink-0 border-b border-slate-800 bg-slate-900/60 p-4">
             <h3 className="text-base font-bold text-white">تاریخچه فیش‌های صادر شده</h3>
@@ -3537,7 +3532,7 @@ function EmployeesView({
   const editEmpSuggestedRate = suggestHourlyRate(editEmpForm.baseSalary, editEmpForm.shiftStart, editEmpForm.shiftEnd);
 
   return (
-    <div className="cafe-panel flex h-full flex-col overflow-auto p-5">
+    <div className="cafe-panel cafe-module">
       <CafePageHeading
         title="پرسنل، شیفت و حقوق"
         description="ثبت خودکار ورود و خروج پرسنل هنگام لاگین و محاسبه شفاف حقوق ماهانه"
@@ -3546,6 +3541,7 @@ function EmployeesView({
           <div className="flex rounded-xl border border-slate-800 bg-slate-950/80 p-1">
             <button
               type="button"
+              aria-pressed={empSubTab === "payroll"}
               onClick={() => setEmpSubTab("payroll")}
               className={`rounded-lg px-4 py-2 text-sm transition ${
                 empSubTab === "payroll" ? "bg-amber-500 font-black text-slate-950 shadow" : "font-bold text-slate-400 hover:text-white"
@@ -3555,6 +3551,7 @@ function EmployeesView({
             </button>
             <button
               type="button"
+              aria-pressed={empSubTab === "logs"}
               onClick={() => setEmpSubTab("logs")}
               className={`rounded-lg px-4 py-2 text-sm transition ${
                 empSubTab === "logs" ? "bg-amber-500 font-black text-slate-950 shadow" : "font-bold text-slate-400 hover:text-white"
@@ -3997,7 +3994,7 @@ function EmployeesView({
       )}
 
       {empSubTab === "logs" && (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+        <div className="flex flex-col gap-3">
           <div className="flex shrink-0 items-center justify-between gap-3">
             <select
               aria-label="فیلتر پرسنل"
@@ -4252,7 +4249,7 @@ function SettingsView({ apiFetch }: { apiFetch: ApiFetch }) {
   };
 
   return (
-    <div className="cafe-panel custom-scrollbar flex h-full flex-col overflow-auto p-5">
+    <div className="cafe-panel cafe-module">
       <CafePageHeading
         title="تنظیمات سیستم و چاپگر"
         description="مدیریت اطلاعات هویتی مجموعه، پیکربندی فیش حرارتی و لوگوی چاپی"
@@ -4573,6 +4570,7 @@ export default function Dashboard() {
   const [loginPassword, setLoginPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
   const [loginTab, setLoginTab] = useState<"staff" | "admin">("staff");
   const [loginClock, setLoginClock] = useState("");
 
@@ -4693,6 +4691,9 @@ export default function Dashboard() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loggingIn) return;
+    setLoggingIn(true);
+    setLoginError("");
     try {
       const res = await fetch(`${API_BASE}/api/login`, {
         method: "POST",
@@ -4713,12 +4714,18 @@ export default function Dashboard() {
         setCurrentUser(data.employee);
         setLoginError("");
         setLoginPassword("");
+        setShowPassword(false);
+        setOrderType("TAKEAWAY");
+        setPaymentMethod("CARD");
+        setSelectedPosCategory("all");
         setActiveTab("pos");
       } else {
-        setLoginError(data.error);
+        setLoginError(extractDetail(data, "ورود انجام نشد. دوباره تلاش کنید."));
       }
     } catch {
-      setLoginError("خطا در ارتباط با سرور بک‌اند");
+      setLoginError("ارتباط با سرور برقرار نشد. دوباره تلاش کنید.");
+    } finally {
+      setLoggingIn(false);
     }
   };
 
@@ -4901,130 +4908,66 @@ export default function Dashboard() {
     setActiveTab("pos");
   };
 
-  // صفحه ورود کافه وان (تطبیق‌شده با تصویر مرجع، بدون اسکرول و با هویت گرم کافه)
   if (!currentUser) {
     return (
-      <main
-        dir="ltr"
-        className="grid h-screen max-h-screen w-full grid-cols-1 overflow-hidden bg-[#FAF3EB] text-[#26130B] lg:grid-cols-12"
-      >
-        {/* نیمه چپ: تصویر باکیفیت اسپرسوساز */}
-        <section className="relative hidden h-full min-h-0 overflow-hidden bg-[#160B06] lg:col-span-6 lg:block">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/login-espresso.jpg"
-            alt="اسپرسوساز کافه وان"
-            className="h-full w-full object-cover object-center"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#160B06]/90 via-[#160B06]/40 to-transparent"
-          />
-          <div
-            dir="rtl"
-            className="absolute inset-x-5 bottom-4 flex items-center justify-between gap-3 rounded-2xl border border-[#C89D66]/30 bg-[#1B0E08]/95 px-4 py-2.5 text-xs text-[#F5E6D3] shadow-xl tabular-nums"
-          >
-            <span className="inline-flex items-center gap-2 font-bold text-[#F3C68F]">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              سیستم آماده به کار
-            </span>
-            <span className="font-medium text-[#E5D3BE]">{loginClock || "تقویم رسمی شمسی"}</span>
-          </div>
-        </section>
-
-        {/* نیمه راست: پنل ورود شرکتی با طیف گرم و روشن */}
-        <section
-          dir="rtl"
-          className="flex h-full min-h-0 flex-col justify-between overflow-hidden bg-gradient-to-b from-[#FFFDF9] via-[#FAF3EB] to-[#F3E7D9] px-6 py-4 sm:px-10 lg:col-span-6 lg:px-14 xl:px-20 xl:py-6"
-        >
-          {/* هدر برند */}
-          <header className="flex shrink-0 items-center justify-between gap-4">
-            <div dir="ltr" className="inline-flex items-center gap-2.5">
-              <IconCoffeeBeans className="h-8 w-8 shrink-0" />
-              <span className="font-serif text-2xl font-black tracking-tight text-[#2B160C] sm:text-3xl">Cafe One</span>
+      <main className="cafe-login">
+        <section className="cafe-login-content">
+          <header className="cafe-login-brand">
+            <span className="cafe-brand-mark"><IconBrandMark className="h-6 w-6" /></span>
+            <div>
+              <p className="text-lg font-bold">کافه وان</p>
+              <p className="text-xs text-[#6b6057]">مدیریت فروش و عملیات</p>
             </div>
-            <span className="rounded-full border border-[#DFCBB5] bg-white px-3.5 py-1 text-[11px] font-bold text-[#7A4424] shadow-sm">
-              نسخه سازمانی
-            </span>
           </header>
 
-          {/* فرم مرکزی ورود */}
-          <div className="mx-auto my-auto w-full max-w-md space-y-4 py-2 xl:space-y-5">
-            <div className="space-y-2">
-              <h1 className="text-center text-2xl font-black tracking-tight text-[#26130B] sm:text-3xl xl:text-4xl">
-                ورود به کافه وان
-              </h1>
-              <p className="text-justify text-xs leading-5 text-[#6D4C3D] sm:text-[13px] sm:leading-6">
-                سامانه یکپارچه مدیریت فروش، سالن و میزها، کنترل انبار و ثبت خودکار شیفت پرسنل با تقویم رسمی شمسی و ساعت ۲۴ ساعته آماده ثبت عملیات کاری شماست.
-              </p>
+          <div className="cafe-login-main">
+            <h1>ورود به کافه وان</h1>
+            <p className="mt-2 text-sm leading-7 text-[#6b6057]">
+              نوع حساب را انتخاب کنید و با رمز عبور خود وارد شوید.
+            </p>
+
+            <div className="cafe-login-modes" role="group" aria-label="نوع ورود">
+              {(["staff", "admin"] as const).map(mode => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={loginTab === mode}
+                  disabled={loggingIn}
+                  onClick={() => {
+                    setLoginTab(mode);
+                    setLoginError("");
+                  }}
+                >
+                  {mode === "staff" ? <IconUsers className="h-4 w-4" /> : <IconSettings className="h-4 w-4" />}
+                  {mode === "staff" ? "پرسنل" : "مدیریت"}
+                </button>
+              ))}
             </div>
 
-            {/* سوئیچر دو تبی پرسنل / مدیریت */}
-            <div
-              role="tablist"
-              aria-label="نوع ورود به سامانه"
-              className="grid grid-cols-2 gap-1.5 rounded-full border border-[#D7C2AC] bg-white/95 p-1 shadow-sm"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={loginTab === "staff"}
-                onClick={() => {
-                  setLoginTab("staff");
-                  setLoginError("");
-                }}
-                className={`rounded-full px-4 py-2 text-sm transition-all ${
-                  loginTab === "staff"
-                    ? "bg-gradient-to-l from-[#D4B085] to-[#C49A6C] font-black text-[#26130B] shadow-sm"
-                    : "font-bold text-[#6B4A38] hover:bg-[#FAF3EB] hover:text-[#26130B]"
-                }`}
-              >
-                پرسنل
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={loginTab === "admin"}
-                onClick={() => {
-                  setLoginTab("admin");
-                  setLoginError("");
-                }}
-                className={`rounded-full px-4 py-2 text-sm transition-all ${
-                  loginTab === "admin"
-                    ? "bg-gradient-to-l from-[#B88652] to-[#9E6B3B] font-black text-white shadow-sm"
-                    : "font-bold text-[#6B4A38] hover:bg-[#FAF3EB] hover:text-[#26130B]"
-                }`}
-              >
-                مدیریت
-              </button>
-            </div>
-
-            <form onSubmit={handleLogin} className="space-y-3.5">
-              <div className="space-y-1.5">
-                <label htmlFor="login-password" className="block text-sm font-bold text-[#3B2115]">
-                  رمز عبور {loginTab === "admin" ? "مدیریت" : ""}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label htmlFor="login-password" className="mb-2 block text-sm font-bold">
+                  رمز عبور {loginTab === "admin" ? "مدیریت" : "پرسنل"}
                 </label>
-                <div className="relative flex items-center rounded-2xl border-2 border-[#D0B89F] bg-white transition-all focus-within:border-[#7A4424] focus-within:ring-4 focus-within:ring-[#C89D66]/25">
-                  <IconLock className="pointer-events-none absolute right-4 h-5 w-5 text-[#5C3A28]" />
+                <div className="cafe-login-password">
+                  <IconLock className="pointer-events-none h-5 w-5 shrink-0" />
                   <input
                     id="login-password"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
                     required
                     autoFocus
                     value={loginPassword}
                     onChange={e => setLoginPassword(e.target.value)}
-                    placeholder={
-                      loginTab === "admin"
-                        ? "رمز عبور مدیر سیستم را وارد کنید"
-                        : "رمز عبور اختصاصی پرسنل را وارد کنید"
-                    }
-                    className="w-full rounded-2xl bg-transparent py-3 pl-12 pr-12 text-center text-lg font-bold tracking-widest text-[#26130B] outline-none placeholder:text-xs placeholder:font-normal placeholder:tracking-normal placeholder:text-[#A38B77] xl:py-3.5"
+                    placeholder="رمز عبور را وارد کنید"
+                    aria-invalid={Boolean(loginError)}
+                    aria-describedby={loginError ? "login-error" : undefined}
+                    readOnly={loggingIn}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(v => !v)}
                     aria-label={showPassword ? "مخفی کردن رمز" : "نمایش رمز"}
-                    className="absolute left-3.5 rounded-lg p-1.5 text-[#5C3A28] transition hover:bg-[#F5EBE0] hover:text-[#26130B]"
                   >
                     <IconEye open={showPassword} className="h-5 w-5" />
                   </button>
@@ -5032,39 +4975,38 @@ export default function Dashboard() {
               </div>
 
               {loginError && (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-center text-xs font-semibold text-rose-800 sm:text-sm"
-                >
+                <p id="login-error" role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
                   {loginError}
                 </p>
               )}
 
-              <button
-                type="submit"
-                className="w-full rounded-2xl bg-gradient-to-l from-[#4A2511] via-[#3B1D0E] to-[#2B1409] py-3 text-sm font-black text-white shadow-lg shadow-[#3B1D0E]/25 transition hover:from-[#5C2F16] hover:to-[#3B1D0E] active:scale-[0.995] sm:text-base xl:py-3.5"
-              >
-                ورود به سیستم
+              <button type="submit" className="cafe-login-submit" disabled={loggingIn}>
+                {loggingIn ? "در حال ورود…" : "ورود به سیستم"}
               </button>
             </form>
 
-            <p className="rounded-2xl border border-[#E5D3BE] bg-white/80 px-4 py-2.5 text-justify text-[11px] leading-5 text-[#6D4C3D] sm:text-xs">
-              با ثبت ورود در هر یک از بخش‌های پرسنل یا مدیریت، زمان شروع شیفت کاری شما به‌صورت خودکار در سیستم تردد ثبت شده و تا زمان ثبت خروج فعال می‌ماند.
+            <p className="mt-6 flex items-center gap-2 text-xs leading-6 text-[#6b6057]">
+              <IconClock className="h-4 w-4 shrink-0" />
+              شیفت کاری شما با ورود ثبت می‌شود.
             </p>
           </div>
 
-          {/* پاورقی پنل ورود */}
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#E5D3BE] pt-2.5 text-[11px] text-[#7D5E4D] tabular-nums sm:text-xs">
-            <span>تقویم ۱۰۰٪ شمسی · ساعت ۲۴ ساعته</span>
-            <span className="lg:hidden">{loginClock || "آماده به کار"}</span>
+          <footer className="cafe-login-footer">
+            <span dir="ltr" lang="en">Cafe One</span>
+            {loginClock && <time>{loginClock}</time>}
           </footer>
         </section>
+
+        <div className="cafe-login-photo" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/login-espresso.jpg" alt="" />
+        </div>
       </main>
     );
   }
 
   return (
-    <main dir="rtl" className="flex h-screen overflow-hidden bg-slate-950 text-slate-200">
+    <main className="cafe-shell">
       <Sidebar
         currentUser={currentUser}
         activeTab={activeTab}
@@ -5073,7 +5015,7 @@ export default function Dashboard() {
         leaving={leaving}
         handleLogout={handleLogout}
       />
-      <div className="cafe-workspace h-full min-w-0 flex-1 overflow-hidden bg-[radial-gradient(ellipse_at_top,_rgba(30,41,59,0.45),_transparent_70%)] p-4">
+      <div className="cafe-workspace">
         {activeTab === "pos" && (
           <POSView
             products={products}

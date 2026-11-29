@@ -10,10 +10,6 @@ import secrets
 from asyncio import to_thread
 from time import monotonic
 
-# غیرفعال کردن پروکسی سیستم برای ارتباطات داخلی دیتابیس (جلوگیری از هنگ کردن Prisma)
-os.environ["NO_PROXY"] = "127.0.0.1,localhost"
-os.environ["no_proxy"] = "127.0.0.1,localhost"
-
 from fastapi import FastAPI, HTTPException, File, Request, UploadFile
 import shutil
 from fastapi.responses import FileResponse, JSONResponse
@@ -69,7 +65,7 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 # مقداردهی دیتابیس با افزایش زمان تایم‌اوت
 db = Prisma(
     datasource={"url": f"file:{database_path()}"},
-    http={"timeout": 60},
+    http={"timeout": 60, "trust_env": False},
 )
 
 

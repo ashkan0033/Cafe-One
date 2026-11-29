@@ -6,7 +6,7 @@ import "./globals.css";
 const vazirmatn = localFont({ src: "./Vazirmatn-Regular.ttf" });
 
 export const metadata: Metadata = {
-  title: "POS - سیستم مدیریت",
+  title: "کافه وان | مدیریت فروش و عملیات",
   description: "نرم‌افزار جامع مدیریت کافه رستوران",
 };
 
