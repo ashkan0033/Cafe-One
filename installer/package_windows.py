@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
@@ -33,7 +33,8 @@ GENERATED_CLIENT_FILES = (
 def download(cache, name, url, digest=None):
     path = cache / name
     if not path.is_file():
-        with urlopen(url, timeout=60) as response:
+        request = Request(url, headers={"User-Agent": "CafeOne-Windows-Packager/1.0"})
+        with urlopen(request, timeout=60) as response:
             content = response.read()
         if digest and sha256(content).hexdigest() != digest:
             raise ValueError(f"Checksum mismatch for {name}")
