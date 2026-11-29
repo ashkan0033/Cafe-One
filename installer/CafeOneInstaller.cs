@@ -3,472 +3,271 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Text;
-using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace CafeOne
 {
-    public sealed class InstallerForm : Form
+    internal sealed class InstallerForm : Form
     {
-        private readonly string rootDir;
-        private readonly CheckBox chkDesktop;
-        private readonly CheckBox chkStartMenu;
-        private readonly CheckBox chkLaunchAfter;
-        private readonly ProgressBar progressBar;
-        private readonly Label lblStatus;
-        private readonly TextBox txtLog;
-        private readonly Button btnInstall;
-        private readonly Button btnClose;
-        private bool isInstalling;
-        private bool installSucceeded;
+        private readonly string destination = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "CafeOne");
+        private readonly Label status = new Label();
+        private readonly ProgressBar progress = new ProgressBar();
+        private readonly Button install = new Button();
+        private readonly CheckBox desktopShortcut = new CheckBox();
+        private readonly CheckBox startMenuShortcut = new CheckBox();
+        private bool installing;
+        private bool ready;
 
         public InstallerForm()
         {
-            this.rootDir = AppDomain.CurrentDomain.BaseDirectory;
-            this.Text = "نصب و راه‌اندازی کافه وان - Cafe One Setup";
-            this.ClientSize = new Size(560, 440);
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.StartPosition = FormStartPosition.CenterScreen;
-            this.RightToLeft = RightToLeft.Yes;
-            this.RightToLeftLayout = true;
-            this.BackColor = Color.FromArgb(24, 15, 10);
-            this.ForeColor = Color.FromArgb(245, 236, 226);
-            this.Font = new Font("Tahoma", 9.5F, FontStyle.Regular);
+            Text = "نصب کافه وان";
+            ClientSize = new Size(550, 400);
+            StartPosition = FormStartPosition.CenterScreen;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            AutoScaleMode = AutoScaleMode.Dpi;
+            RightToLeft = RightToLeft.Yes;
+            RightToLeftLayout = true;
+            Font = new Font("Segoe UI", 10);
+            BackColor = Color.FromArgb(248, 244, 237);
+            ForeColor = Color.FromArgb(37, 27, 22);
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
-            string iconPath = Path.Combine(this.rootDir, "assets", "cafe-one.ico");
-            if (File.Exists(iconPath))
-            {
-                try { this.Icon = new Icon(iconPath); } catch { }
-            }
+            var layout = new TableLayoutPanel {
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, Padding = new Padding(30, 22, 30, 22)
+            };
+            foreach (var height in new[] { 47, 45, 34, 33, 33, 47, 25 })
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            Panel headerPanel = new Panel();
-            headerPanel.Dock = DockStyle.Top;
-            headerPanel.Height = 84;
-            headerPanel.BackColor = Color.FromArgb(38, 22, 14);
-            headerPanel.Padding = new Padding(18, 14, 18, 10);
+            layout.Controls.Add(new Label {
+                Text = "کافه وان", Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 22, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft
+            }, 0, 0);
+            layout.Controls.Add(new Label {
+                Text = "نرم‌افزار مدیریت فروش و عملیات کافه", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft
+            }, 0, 1);
+            layout.Controls.Add(new Label {
+                Text = "محل نصب: " + destination, Dock = DockStyle.Fill, AutoEllipsis = true,
+                Font = new Font("Segoe UI", 9), ForeColor = Color.FromArgb(102, 89, 80)
+            }, 0, 2);
 
-            Label lblTitle = new Label();
-            lblTitle.Text = "نصب و پیکربندی سامانه مدیریت کافه وان";
-            lblTitle.Font = new Font("Tahoma", 12.5F, FontStyle.Bold);
-            lblTitle.ForeColor = Color.FromArgb(243, 198, 143);
-            lblTitle.AutoSize = true;
-            lblTitle.Location = new Point(18, 14);
+            desktopShortcut.Text = "ساخت میان‌بر روی دسکتاپ";
+            desktopShortcut.Checked = true;
+            desktopShortcut.Dock = DockStyle.Fill;
+            layout.Controls.Add(desktopShortcut, 0, 3);
 
-            Label lblSub = new Label();
-            lblSub.Text = "نصب وابستگی‌ها، آماده‌سازی پایگاه‌داده و ایجاد آیکون اجرا بدون نیاز به CMD";
-            lblSub.Font = new Font("Tahoma", 9F, FontStyle.Regular);
-            lblSub.ForeColor = Color.FromArgb(215, 196, 178);
-            lblSub.AutoSize = true;
-            lblSub.Location = new Point(18, 46);
+            startMenuShortcut.Text = "افزودن به منوی شروع";
+            startMenuShortcut.Checked = true;
+            startMenuShortcut.Dock = DockStyle.Fill;
+            layout.Controls.Add(startMenuShortcut, 0, 4);
 
-            headerPanel.Controls.Add(lblTitle);
-            headerPanel.Controls.Add(lblSub);
-            this.Controls.Add(headerPanel);
+            status.Text = "برای نصب، روی دکمهٔ زیر کلیک کنید.";
+            status.AccessibleName = "وضعیت نصب";
+            status.Dock = DockStyle.Fill;
+            status.TextAlign = ContentAlignment.MiddleLeft;
+            layout.Controls.Add(status, 0, 5);
+            progress.Dock = DockStyle.Fill;
+            progress.Visible = false;
+            layout.Controls.Add(progress, 0, 6);
 
-            this.chkDesktop = new CheckBox();
-            this.chkDesktop.Text = "ایجاد آیکون برنامه روی دسکتاپ (Desktop Shortcut)";
-            this.chkDesktop.Checked = true;
-            this.chkDesktop.AutoSize = true;
-            this.chkDesktop.Location = new Point(24, 102);
-
-            this.chkStartMenu = new CheckBox();
-            this.chkStartMenu.Text = "افزودن به منوی استارت ویندوز (Start Menu)";
-            this.chkStartMenu.Checked = true;
-            this.chkStartMenu.AutoSize = true;
-            this.chkStartMenu.Location = new Point(24, 130);
-
-            this.chkLaunchAfter = new CheckBox();
-            this.chkLaunchAfter.Text = "اجرای خودکار کافه وان پس از پایان نصب";
-            this.chkLaunchAfter.Checked = true;
-            this.chkLaunchAfter.AutoSize = true;
-            this.chkLaunchAfter.Location = new Point(24, 158);
-
-            this.lblStatus = new Label();
-            this.lblStatus.Text = "آماده نصب. روی «شروع نصب» کلیک کنید.";
-            this.lblStatus.AutoSize = false;
-            this.lblStatus.Size = new Size(512, 22);
-            this.lblStatus.Location = new Point(24, 192);
-            this.lblStatus.ForeColor = Color.FromArgb(243, 198, 143);
-
-            this.progressBar = new ProgressBar();
-            this.progressBar.Location = new Point(24, 218);
-            this.progressBar.Size = new Size(512, 22);
-            this.progressBar.Minimum = 0;
-            this.progressBar.Maximum = 100;
-
-            this.txtLog = new TextBox();
-            this.txtLog.Multiline = true;
-            this.txtLog.ReadOnly = true;
-            this.txtLog.ScrollBars = ScrollBars.Vertical;
-            this.txtLog.RightToLeft = RightToLeft.No;
-            this.txtLog.BackColor = Color.FromArgb(14, 10, 8);
-            this.txtLog.ForeColor = Color.FromArgb(215, 220, 225);
-            this.txtLog.Font = new Font("Consolas", 8.5F);
-            this.txtLog.Location = new Point(24, 252);
-            this.txtLog.Size = new Size(512, 128);
-
-            this.btnInstall = new Button();
-            this.btnInstall.Text = "شروع نصب";
-            this.btnInstall.Size = new Size(140, 36);
-            this.btnInstall.Location = new Point(24, 392);
-            this.btnInstall.BackColor = Color.FromArgb(184, 118, 46);
-            this.btnInstall.ForeColor = Color.White;
-            this.btnInstall.FlatStyle = FlatStyle.Flat;
-            this.btnInstall.FlatAppearance.BorderSize = 0;
-            this.btnInstall.Font = new Font("Tahoma", 9.5F, FontStyle.Bold);
-            this.btnInstall.Click += OnInstallClick;
-
-            this.btnClose = new Button();
-            this.btnClose.Text = "بستن";
-            this.btnClose.Size = new Size(100, 36);
-            this.btnClose.Location = new Point(176, 392);
-            this.btnClose.BackColor = Color.FromArgb(56, 40, 32);
-            this.btnClose.ForeColor = Color.White;
-            this.btnClose.FlatStyle = FlatStyle.Flat;
-            this.btnClose.FlatAppearance.BorderSize = 0;
-            this.btnClose.Click += OnCloseClick;
-
-            this.Controls.Add(this.chkDesktop);
-            this.Controls.Add(this.chkStartMenu);
-            this.Controls.Add(this.chkLaunchAfter);
-            this.Controls.Add(this.lblStatus);
-            this.Controls.Add(this.progressBar);
-            this.Controls.Add(this.txtLog);
-            this.Controls.Add(this.btnInstall);
-            this.Controls.Add(this.btnClose);
-
-            this.FormClosing += OnFormClosing;
+            install.Text = "نصب کافه وان";
+            install.Dock = DockStyle.Fill;
+            install.Margin = new Padding(3, 10, 3, 0);
+            install.FlatStyle = FlatStyle.Flat;
+            install.FlatAppearance.BorderSize = 0;
+            install.BackColor = Color.FromArgb(61, 43, 32);
+            install.ForeColor = Color.White;
+            install.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+            install.Click += InstallClicked;
+            layout.Controls.Add(install, 0, 7);
+            AcceptButton = install;
+            Controls.Add(layout);
         }
 
-        private void OnFormClosing(object sender, FormClosingEventArgs e)
+        private async void InstallClicked(object sender, EventArgs args)
         {
-            if (this.isInstalling)
+            if (ready)
             {
-                e.Cancel = true;
-            }
-        }
-
-        private void OnCloseClick(object sender, EventArgs e)
-        {
-            if (!this.isInstalling)
-            {
-                this.Close();
-            }
-        }
-
-        private void OnInstallClick(object sender, EventArgs e)
-        {
-            if (this.isInstalling) return;
-            if (this.installSucceeded)
-            {
-                LaunchApp();
-                this.Close();
+                try { Process.Start(Path.Combine(destination, "CafeOne.exe")); Close(); }
+                catch (Exception error) { ShowError(error); }
                 return;
             }
 
-            this.isInstalling = true;
-            this.btnInstall.Enabled = false;
-            this.btnClose.Enabled = false;
-            this.chkDesktop.Enabled = false;
-            this.chkStartMenu.Enabled = false;
-            this.chkLaunchAfter.Enabled = false;
-            this.txtLog.Clear();
-
-            bool mkDesktop = this.chkDesktop.Checked;
-            bool mkStartMenu = this.chkStartMenu.Checked;
-            bool launchAfter = this.chkLaunchAfter.Checked;
-
-            Thread worker = new Thread(delegate () { RunInstall(mkDesktop, mkStartMenu, launchAfter); });
-            worker.IsBackground = true;
-            worker.Start();
-        }
-
-        private void RunInstall(bool mkDesktop, bool mkStartMenu, bool launchAfter)
-        {
+            installing = true;
+            install.Enabled = desktopShortcut.Enabled = startMenuShortcut.Enabled = false;
+            progress.Visible = true;
+            progress.Style = ProgressBarStyle.Marquee;
+            status.Text = "در حال آماده‌سازی فایل‌ها و پایگاه‌داده…";
+            bool makeDesktop = desktopShortcut.Checked;
+            bool makeStartMenu = startMenuShortcut.Checked;
             try
             {
-                UpdateProgress(10, "در حال بررسی فایل‌های برنامه...");
-                string frontendIndex = Path.Combine(this.rootDir, "frontend", "out", "index.html");
-                if (!File.Exists(frontendIndex))
-                {
-                    throw new Exception("پوشه بیلد رابط کاربری (frontend\\out\\index.html) یافت نشد. لطفاً بسته آماده Releases را دانلود یا ابتدا فرانت‌اند را بیلد کنید.");
-                }
-
-                string launcherExe = Path.Combine(this.rootDir, "CafeOne.exe");
-                if (!File.Exists(launcherExe))
-                {
-                    throw new Exception("فایل اجرایی CafeOne.exe در پوشه برنامه وجود ندارد.");
-                }
-
-                UpdateProgress(20, "در حال بررسی پایتون و پیش‌نیازها...");
-                string activePython = FindOrSetupPython();
-
-                UpdateProgress(72, "در حال آماده‌سازی پایگاه‌داده SQLite...");
-                string dbFile = Path.Combine(this.rootDir, "backend", "prisma", "database.sqlite");
-                if (!File.Exists(dbFile))
-                {
-                    int pushCode = RunProcess(activePython, "-m prisma db push --schema=backend\\prisma\\schema.prisma");
-                    if (pushCode != 0)
-                    {
-                        throw new Exception("ساخت پایگاه‌داده با خطا مواجه شد.");
-                    }
-                    AppendLog("[OK] Initialized backend\\prisma\\database.sqlite");
-                }
-                else
-                {
-                    AppendLog("[OK] Preserved existing backend\\prisma\\database.sqlite");
-                }
-
-                UpdateProgress(88, "در حال ساخت شورتکات‌های ویندوز...");
-                string iconPath = Path.Combine(this.rootDir, "assets", "cafe-one.ico");
-                if (mkDesktop)
-                {
-                    string desktopLnk = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-                        "کافه وان (Cafe One).lnk"
-                    );
-                    CreateShortcut(desktopLnk, launcherExe, this.rootDir, iconPath);
-                    AppendLog("[OK] Desktop shortcut created.");
-                }
-                if (mkStartMenu)
-                {
-                    string programsDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-                    string startLnk = Path.Combine(programsDir, "کافه وان (Cafe One).lnk");
-                    CreateShortcut(startLnk, launcherExe, this.rootDir, iconPath);
-                    AppendLog("[OK] Start Menu shortcut created.");
-                }
-
-                UpdateProgress(100, "نصب کافه وان با موفقیت کامل شد!");
-                AppendLog("[DONE] Cafe One installation completed.");
-
-                this.BeginInvoke((MethodInvoker)delegate
-                {
-                    this.isInstalling = false;
-                    this.installSucceeded = true;
-                    this.btnClose.Enabled = true;
-                    this.btnInstall.Enabled = true;
-                    this.btnInstall.Text = "اجرای کافه وان";
-                    if (launchAfter)
-                    {
-                        LaunchApp();
-                        this.Close();
-                    }
-                });
+                bool shortcutsCreated = await Task.Run(() => WindowsInstallation.Install(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    destination,
+                    makeDesktop ? WindowsInstallation.ShortcutFolder(Environment.SpecialFolder.DesktopDirectory) : null,
+                    makeStartMenu ? WindowsInstallation.ShortcutFolder(Environment.SpecialFolder.Programs) : null));
+                ready = true;
+                progress.Style = ProgressBarStyle.Blocks;
+                progress.Value = 100;
+                status.Text = shortcutsCreated
+                    ? "نصب کامل شد."
+                    : "نصب کامل شد. بعضی میان‌برها ساخته نشدند. برنامه را با دکمهٔ زیر باز کنید.";
+                install.Text = "باز کردن کافه وان";
             }
-            catch (Exception ex)
+            catch (Exception error)
             {
-                AppendLog("[ERROR] " + ex.Message);
-                this.BeginInvoke((MethodInvoker)delegate
-                {
-                    this.isInstalling = false;
-                    this.btnClose.Enabled = true;
-                    this.btnInstall.Enabled = true;
-                    this.chkDesktop.Enabled = true;
-                    this.chkStartMenu.Enabled = true;
-                    this.chkLaunchAfter.Enabled = true;
-                    this.lblStatus.Text = "نصب متوقف شد. جزئیات را در کادر زیر ببینید.";
-                    this.lblStatus.ForeColor = Color.FromArgb(248, 113, 113);
-                    MessageBox.Show(
-                        ex.Message,
-                        "خطا در نصب کافه وان",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error,
-                        MessageBoxDefaultButton.Button1,
-                        MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading
-                    );
-                });
+                progress.Visible = false;
+                status.Text = "نصب انجام نشد.";
+                desktopShortcut.Enabled = startMenuShortcut.Enabled = true;
+                ShowError(error);
+            }
+            finally
+            {
+                installing = false;
+                install.Enabled = true;
             }
         }
 
-        private string FindOrSetupPython()
+        protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            string venvPython = Path.Combine(this.rootDir, ".venv", "Scripts", "python.exe");
-            if (File.Exists(venvPython) && CheckPackages(venvPython))
-            {
-                AppendLog("[OK] Existing .venv environment is ready.");
-                return venvPython;
-            }
-
-            string sysPython = ResolveSystemPython();
-            if (!string.IsNullOrEmpty(sysPython) && CheckPackages(sysPython) && !Directory.Exists(Path.Combine(this.rootDir, ".venv")))
-            {
-                AppendLog("[OK] Using system Python with installed Cafe One dependencies.");
-                return sysPython;
-            }
-
-            if (string.IsNullOrEmpty(sysPython))
-            {
-                throw new Exception("پایتون (Python 3.11+) روی سیستم نصب نیست. لطفاً ابتدا Python را با تیک Add Python to PATH نصب کرده و مجدداً تلاش کنید.");
-            }
-
-            if (!File.Exists(venvPython))
-            {
-                UpdateProgress(32, "در حال ساخت محیط ایزوله پایتون (.venv)...");
-                int venvCode = RunProcess(sysPython, "-m venv .venv");
-                if (venvCode != 0 || !File.Exists(venvPython))
-                {
-                    throw new Exception("ساخت پوشه .venv با خطا مواجه شد.");
-                }
-            }
-
-            UpdateProgress(45, "در حال نصب پکیج‌ها (ممکن است ۱ تا ۳ دقیقه طول بکشد)...");
-            RunProcess(venvPython, "-m pip install --upgrade pip");
-            int pipCode = RunProcess(venvPython, "-m pip install -r requirements.txt");
-            if (pipCode != 0)
-            {
-                throw new Exception("نصب وابستگی‌های requirements.txt ناموفق بود. اتصال اینترنت را بررسی کنید.");
-            }
-
-            UpdateProgress(65, "در حال تولید کلاینت پایگاه‌داده Prisma...");
-            int genCode = RunProcess(venvPython, "-m prisma generate --schema=backend\\prisma\\schema.prisma");
-            if (genCode != 0)
-            {
-                throw new Exception("اجرای prisma generate با خطا مواجه شد.");
-            }
-
-            return venvPython;
+            if (installing) e.Cancel = true;
+            base.OnFormClosing(e);
         }
 
-        private string ResolveSystemPython()
+        private void ShowError(Exception error)
         {
-            string[] probes = new string[]
-            {
-                "python.exe|-c \"import sys; print(sys.executable)\"",
-                "py.exe|-3 -c \"import sys; print(sys.executable)\""
-            };
-            foreach (string entry in probes)
-            {
-                string[] parts = entry.Split('|');
-                try
-                {
-                    ProcessStartInfo psi = new ProcessStartInfo(parts[0], parts[1]);
-                    psi.UseShellExecute = false;
-                    psi.RedirectStandardOutput = true;
-                    psi.CreateNoWindow = true;
-                    using (Process p = Process.Start(psi))
-                    {
-                        string output = p.StandardOutput.ReadLine();
-                        p.WaitForExit(8000);
-                        if (p.ExitCode == 0 && !string.IsNullOrEmpty(output))
-                        {
-                            string candidate = output.Trim();
-                            if (File.Exists(candidate)) return candidate;
-                        }
-                    }
-                }
-                catch { }
-            }
-            return null;
+            MessageBox.Show(this, error.Message, "نصب کافه وان", MessageBoxButtons.OK,
+                MessageBoxIcon.Error, MessageBoxDefaultButton.Button1,
+                MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
         }
 
-        private bool CheckPackages(string pythonExe)
-        {
-            try
-            {
-                ProcessStartInfo psi = new ProcessStartInfo(pythonExe, "-c \"import fastapi, uvicorn, webview, prisma, PIL\"");
-                psi.UseShellExecute = false;
-                psi.CreateNoWindow = true;
-                using (Process p = Process.Start(psi))
-                {
-                    if (!p.WaitForExit(15000))
-                    {
-                        try { p.Kill(); } catch { }
-                        return false;
-                    }
-                    return p.ExitCode == 0;
-                }
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        private int RunProcess(string fileName, string arguments)
-        {
-            AppendLog("> " + Path.GetFileName(fileName) + " " + arguments);
-            ProcessStartInfo psi = new ProcessStartInfo(fileName, arguments);
-            psi.WorkingDirectory = this.rootDir;
-            psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.RedirectStandardOutput = true;
-            psi.RedirectStandardError = true;
-            psi.StandardOutputEncoding = Encoding.UTF8;
-            psi.StandardErrorEncoding = Encoding.UTF8;
-
-            using (Process proc = new Process())
-            {
-                proc.StartInfo = psi;
-                proc.OutputDataReceived += delegate (object s, DataReceivedEventArgs ev)
-                {
-                    if (!string.IsNullOrEmpty(ev.Data)) AppendLog(ev.Data);
-                };
-                proc.ErrorDataReceived += delegate (object s, DataReceivedEventArgs ev)
-                {
-                    if (!string.IsNullOrEmpty(ev.Data)) AppendLog(ev.Data);
-                };
-                proc.Start();
-                proc.BeginOutputReadLine();
-                proc.BeginErrorReadLine();
-                proc.WaitForExit();
-                return proc.ExitCode;
-            }
-        }
-
-        private void CreateShortcut(string shortcutPath, string targetExe, string workDir, string iconPath)
-        {
-            string psScript =
-                "$ws = New-Object -ComObject WScript.Shell; " +
-                "$sc = $ws.CreateShortcut('" + shortcutPath.Replace("'", "''") + "'); " +
-                "$sc.TargetPath = '" + targetExe.Replace("'", "''") + "'; " +
-                "$sc.WorkingDirectory = '" + workDir.Replace("'", "''") + "'; " +
-                "$sc.Description = 'Cafe One POS'; " +
-                (File.Exists(iconPath) ? "$sc.IconLocation = '" + iconPath.Replace("'", "''") + "'; " : "") +
-                "$sc.Save();";
-            string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(psScript));
-            int code = RunProcess("powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + encoded);
-            if (code != 0)
-            {
-                throw new Exception("ساخت شورتکات ناموفق بود: " + shortcutPath);
-            }
-        }
-
-        private void LaunchApp()
-        {
-            string exe = Path.Combine(this.rootDir, "CafeOne.exe");
-            if (File.Exists(exe))
-            {
-                Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = this.rootDir });
-            }
-        }
-
-        private void UpdateProgress(int value, string status)
-        {
-            this.BeginInvoke((MethodInvoker)delegate
-            {
-                this.progressBar.Value = Math.Max(0, Math.Min(100, value));
-                this.lblStatus.Text = status;
-            });
-        }
-
-        private void AppendLog(string line)
-        {
-            this.BeginInvoke((MethodInvoker)delegate
-            {
-                this.txtLog.AppendText(line + Environment.NewLine);
-            });
-        }
-    }
-
-    internal static class Program
-    {
         [STAThread]
         private static void Main()
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new InstallerForm());
+        }
+    }
+
+    internal static class WindowsInstallation
+    {
+        internal static bool Install(string packageDirectory, string destination, string desktop, string startMenu)
+        {
+            if (!Environment.Is64BitOperatingSystem)
+                throw new InvalidOperationException("این نسخه برای ویندوز ۶۴ بیتی ساخته شده است.");
+
+            string payload = Path.Combine(packageDirectory, "payload");
+            if (!File.Exists(Path.Combine(payload, "python", "python.exe")))
+                throw new InvalidOperationException("ابتدا کل فایل ZIP را از حالت فشرده خارج کنید و نصب‌کننده را از پوشهٔ استخراج‌شده باز کنید.");
+            if (!HasWebView2())
+            {
+                string bootstrapper = Path.Combine(packageDirectory, "WebView2Setup.exe");
+                if (!File.Exists(bootstrapper))
+                    throw new InvalidOperationException("فایل WebView2Setup.exe یافت نشد. کل بسته را دوباره استخراج کنید.");
+                using (var setup = Process.Start(new ProcessStartInfo(bootstrapper, "/silent /install") { UseShellExecute = false }))
+                {
+                    if (!setup.WaitForExit(240000) || !HasWebView2())
+                        throw new InvalidOperationException("نصب WebView2 کامل نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.");
+                }
+            }
+            foreach (var process in Process.GetProcessesByName("pythonw"))
+                using (process)
+                {
+                    string executable;
+                    try { executable = process.MainModule.FileName; }
+                    catch (System.ComponentModel.Win32Exception) { continue; }
+                    catch (InvalidOperationException) { continue; }
+                    if (executable.StartsWith(destination + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("ابتدا کافه وان را ببندید و دوباره نصب را انجام دهید.");
+                }
+
+            foreach (var source in Directory.EnumerateFiles(payload, "*", SearchOption.AllDirectories))
+            {
+                string target = Path.Combine(destination, source.Substring(payload.Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(source, target, true);
+            }
+
+            string python = Path.Combine(destination, "python", "python.exe");
+            var startInfo = new ProcessStartInfo(python, "-m runtime.initialize_database") {
+                WorkingDirectory = destination, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+            };
+            startInfo.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+            using (var process = Process.Start(startInfo))
+            {
+                var stdout = process.StandardOutput.ReadToEndAsync();
+                var stderr = process.StandardError.ReadToEndAsync();
+                process.WaitForExit();
+                var details = stdout.Result + stderr.Result;
+                File.WriteAllText(Path.Combine(destination, "setup.log"), details);
+                if (process.ExitCode != 0)
+                    throw new InvalidOperationException("آماده‌سازی پایگاه‌داده انجام نشد. گزارش نصب در setup.log ذخیره شد.");
+            }
+
+            bool desktopCreated = desktop == null || TryCreateShortcut(destination, desktop);
+            bool startMenuCreated = startMenu == null || TryCreateShortcut(destination, startMenu);
+            return desktopCreated && startMenuCreated;
+        }
+
+        private static bool HasWebView2()
+        {
+            const string keyName = @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            foreach (var hive in new[] { Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryHive.CurrentUser })
+                using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(hive, Microsoft.Win32.RegistryView.Registry32))
+                using (var key = root.OpenSubKey(keyName))
+                {
+                    if (key == null) continue;
+                    Version version;
+                    if (Version.TryParse(Convert.ToString(key.GetValue("pv")), out version) && version > new Version(0, 0, 0, 0))
+                        return true;
+                }
+            return false;
+        }
+
+        internal static string ShortcutFolder(Environment.SpecialFolder folder)
+        {
+            try { return Environment.GetFolderPath(folder); }
+            catch (System.Security.SecurityException) { return String.Empty; }
+            catch (UnauthorizedAccessException) { return String.Empty; }
+        }
+
+        private static bool TryCreateShortcut(string destination, string directory)
+        {
+            try
+            {
+                if (!Directory.Exists(directory))
+                    throw new DirectoryNotFoundException("Windows shortcut folder is unavailable.");
+
+                string path = Path.Combine(directory, "CafeOne.lnk");
+                var shellType = Type.GetTypeFromProgID("WScript.Shell", true);
+                dynamic shell = Activator.CreateInstance(shellType);
+                dynamic shortcut = shell.CreateShortcut(path);
+                shortcut.TargetPath = Path.Combine(destination, "CafeOne.exe");
+                shortcut.WorkingDirectory = destination;
+                shortcut.Description = "کافه وان";
+                shortcut.Save();
+                return true;
+            }
+            catch (Exception error)
+            {
+                // The application is already installed. Shell or log failures cannot change that result.
+                try
+                {
+                    File.AppendAllText(Path.Combine(destination, "setup.log"),
+                        Environment.NewLine + "Shortcut skipped (" + directory + "): " + error.Message + Environment.NewLine);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                catch (System.Security.SecurityException) { }
+                return false;
+            }
         }
     }
 }

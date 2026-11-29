@@ -45,3 +45,6 @@ cafe-one.log
 Thumbs.db
 *.tmp
 *.log
+
+# Windows installer integration test output
+installer/CafeOneInstallerSmoke.exe

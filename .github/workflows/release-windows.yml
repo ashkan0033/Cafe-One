@@ -1,21 +1,57 @@
 name: Build Windows Installer & Release
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   push:
+    branches: [main]
     tags:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-windows-release:
+  build-windows:
     runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      release-tag: ${{ steps.version.outputs.tag }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the release version
+        id: version
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          $tag = ""
+          $versionPattern = 'v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'
+          if ($env:REF_TYPE -eq "tag") {
+            if ($env:GITHUB_REF_NAME -notmatch ('^' + $versionPattern + '$')) {
+              throw "Expected a version tag such as v1.1.0."
+            }
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE -ne 0) { throw "Release tag is not on main." }
+            $tag = $env:GITHUB_REF_NAME
+          } elseif ($env:EVENT_NAME -eq "push" -and $env:GITHUB_REF -eq "refs/heads/main") {
+            $subject = git log -1 --format=%s
+            if ($subject -cmatch ('^Release (' + $versionPattern + ')$')) {
+              $tag = $Matches[1]
+              if (git ls-remote --tags origin "refs/tags/$tag") {
+                throw "Release tag $tag already exists."
+              }
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -26,48 +62,80 @@ jobs:
 
       - name: Build static desktop frontend
         shell: pwsh
+        working-directory: frontend
         run: |
-          Set-Location frontend
           npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:CAFE_ONE_DESKTOP_BUILD = "1"
-          npx next build --webpack
+          npm run build -- --webpack
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Build CafeOne icon & native Windows executables
+      - name: Build native installer, launcher and Windows smoke test
         shell: cmd
         run: |
           python -m pip install pillow
-          call installer\build_installer.bat
+          if errorlevel 1 exit /b 1
+          call installer\build_installer.bat --smoke
 
-      - name: Stage portable Windows release bundle
+      - name: Bundle Windows runtime and installer
         shell: pwsh
         run: |
-          $stage = "dist\CafeOne-Windows"
-          New-Item -ItemType Directory -Force -Path $stage, "$stage\assets", "$stage\backend\prisma", "$stage\backend\receipts", "$stage\backend\uploads", "$stage\frontend" | Out-Null
+          python -m pip install prisma==0.15.0 uv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python installer/package_windows.py
 
-          Copy-Item "CafeOne.exe", "CafeOne-Installer.exe", "main.py", "requirements.txt", "setup_target_pc.bat", "start_cafe_one.bat", "README.md" -Destination $stage
-          Copy-Item "assets\*" -Destination "$stage\assets" -Recurse
-          Copy-Item "backend\*.py", "backend\Vazirmatn-Regular.ttf", "backend\requirements.txt", "backend\.env.example" -Destination "$stage\backend"
-          Copy-Item "backend\prisma\schema.prisma" -Destination "$stage\backend\prisma"
-          Copy-Item "backend\receipts\.gitkeep" -Destination "$stage\backend\receipts"
-          Copy-Item "backend\uploads\.gitkeep" -Destination "$stage\backend\uploads"
-          Copy-Item "frontend\out" -Destination "$stage\frontend\out" -Recurse
+      - name: Test installation, shortcuts and data preservation on Windows
+        shell: pwsh
+        run: |
+          $smokeRoot = Join-Path $env:RUNNER_TEMP "cafe-one-smoke"
+          Expand-Archive dist/CafeOne-Windows-Setup.zip -DestinationPath $smokeRoot
+          & .\installer\CafeOneInstallerSmoke.exe (Join-Path $smokeRoot "CafeOne-Windows")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          Compress-Archive -Path $stage -DestinationPath "dist\CafeOne-Windows-Setup.zip" -Force
+      - name: Generate SHA-256 checksum for the tested ZIP
+        shell: pwsh
+        working-directory: dist
+        run: |
+          $file = "CafeOne-Windows-Setup.zip"
+          $sha = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText("$PWD/$file.sha256", "$sha  $file`n", [System.Text.Encoding]::ASCII)
 
-      - name: Upload release zip artifact
+      - name: Upload tested Windows package
         uses: actions/upload-artifact@v4
         with:
           name: CafeOne-Windows-Setup
-          path: dist/CafeOne-Windows-Setup.zip
+          path: |
+            dist/CafeOne-Windows-Setup.zip
+            dist/CafeOne-Windows-Setup.zip.sha256
+          if-no-files-found: error
 
-      - name: Attach bundle to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  release:
+    if: needs.build-windows.outputs.release-tag != ''
+    needs: build-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested Windows package
+        uses: actions/download-artifact@v4
         with:
-          files: dist/CafeOne-Windows-Setup.zip
+          name: CafeOne-Windows-Setup
+
+      - name: Verify release checksum
+        run: sha256sum --check CafeOne-Windows-Setup.zip.sha256
+
+      - name: Publish Windows package
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.build-windows.outputs.release-tag }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            CafeOne-Windows-Setup.zip
+            CafeOne-Windows-Setup.zip.sha256
+          fail_on_unmatched_files: true
           generate_release_notes: true
+          prerelease: ${{ contains(needs.build-windows.outputs.release-tag, '-') }}

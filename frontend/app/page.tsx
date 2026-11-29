@@ -13,6 +13,7 @@ import {
   toPersianDigits,
   type PersianDate,
 } from "./calendar";
+import FirstRun from "./first-run";
 
 const API_BASE = process.env.NEXT_PUBLIC_CAFE_ONE_API_BASE ?? "http://localhost:8080";
 const shiftMoney = new Intl.NumberFormat("fa-IR");
@@ -4496,7 +4497,7 @@ function SettingsView({ apiFetch }: { apiFetch: ApiFetch }) {
                 <img src={logoPreviewUrl} alt="لوگوی فیش" className="mb-2 h-14 w-14 object-contain" />
               )}
               <p className="text-base font-black text-slate-950">{settings.cafeName || "کافه وان"}</p>
-              <p className="mt-0.5 text-xs font-medium text-slate-600">{settings.cafeSubtitle || "شعبه مرکزی"}</p>
+              {settings.cafeSubtitle && <p className="mt-0.5 text-xs font-medium text-slate-600">{settings.cafeSubtitle}</p>}
             </div>
 
             <div className="space-y-1 border-b border-dashed border-slate-300 py-2.5 text-[11px] text-slate-700 tabular-nums">
@@ -4536,7 +4537,7 @@ function SettingsView({ apiFetch }: { apiFetch: ApiFetch }) {
                 {settings.phone && <span>{settings.phone}</span>}
                 {settings.socialMedia && <span>{settings.socialMedia}</span>}
               </div>
-              <p className="pt-1 font-bold text-slate-800">{settings.footerMessage || "از حضور شما سپاسگزاریم"}</p>
+              {settings.footerMessage && <p className="pt-1 font-bold text-slate-800">{settings.footerMessage}</p>}
             </div>
           </div>
         </aside>
@@ -4573,6 +4574,24 @@ export default function Dashboard() {
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginTab, setLoginTab] = useState<"staff" | "admin">("staff");
   const [loginClock, setLoginClock] = useState("");
+  const [setupStatus, setSetupStatus] = useState<"loading" | "required" | "ready" | "failed">("loading");
+  const [setupAttempt, setSetupAttempt] = useState(0);
+  const [setupDone, setSetupDone] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE}/api/setup`, { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Setup status failed");
+        const data = await response.json();
+        if (!controller.signal.aborted) setSetupStatus(data.required ? "required" : "ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSetupStatus("failed");
+      });
+    return () => controller.abort();
+  }, [setupAttempt]);
+
 
   useEffect(() => {
     if (currentUser) return;
@@ -4719,6 +4738,9 @@ export default function Dashboard() {
         setPaymentMethod("CARD");
         setSelectedPosCategory("all");
         setActiveTab("pos");
+      } else if (data.setupRequired) {
+        setSetupStatus("required");
+        setLoginPassword("");
       } else {
         setLoginError(extractDetail(data, "ورود انجام نشد. دوباره تلاش کنید."));
       }
@@ -4920,76 +4942,105 @@ export default function Dashboard() {
             </div>
           </header>
 
-          <div className="cafe-login-main">
-            <h1>ورود به کافه وان</h1>
-            <p className="mt-2 text-sm leading-7 text-[#6b6057]">
-              نوع حساب را انتخاب کنید و با رمز عبور خود وارد شوید.
-            </p>
-
-            <div className="cafe-login-modes" role="group" aria-label="نوع ورود">
-              {(["staff", "admin"] as const).map(mode => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={loginTab === mode}
-                  disabled={loggingIn}
-                  onClick={() => {
-                    setLoginTab(mode);
-                    setLoginError("");
-                  }}
-                >
-                  {mode === "staff" ? <IconUsers className="h-4 w-4" /> : <IconSettings className="h-4 w-4" />}
-                  {mode === "staff" ? "پرسنل" : "مدیریت"}
+          {setupStatus === "required" ? (
+            <FirstRun apiBase={API_BASE} onComplete={() => {
+              setLoginTab("admin");
+              setLoginError("");
+              setSetupDone(true);
+              setSetupStatus("ready");
+            }} />
+          ) : setupStatus !== "ready" ? (
+            <div className="cafe-login-main" role="status">
+              <h1>کافه وان</h1>
+              <p className="mt-3 mb-5 text-sm text-[#6b6057]">
+                {setupStatus === "loading" ? "در حال بررسی وضعیت راه‌اندازی…" : "ارتباط با سرویس برنامه برقرار نشد."}
+              </p>
+              {setupStatus === "failed" && (
+                <button type="button" className="cafe-login-submit" onClick={() => {
+                  setSetupStatus("loading");
+                  setSetupAttempt(attempt => attempt + 1);
+                }}>
+                  تلاش دوباره
                 </button>
-              ))}
+              )}
             </div>
+          ) : (
+            <div className="cafe-login-main">
+              <h1>ورود به کافه وان</h1>
+              <p className="mt-2 text-sm leading-7 text-[#6b6057]">
+                نوع حساب را انتخاب کنید و با رمز عبور خود وارد شوید.
+              </p>
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label htmlFor="login-password" className="mb-2 block text-sm font-bold">
-                  رمز عبور {loginTab === "admin" ? "مدیریت" : "پرسنل"}
-                </label>
-                <div className="cafe-login-password">
-                  <IconLock className="pointer-events-none h-5 w-5 shrink-0" />
-                  <input
-                    id="login-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    required
-                    autoFocus
-                    value={loginPassword}
-                    onChange={e => setLoginPassword(e.target.value)}
-                    placeholder="رمز عبور را وارد کنید"
-                    aria-invalid={Boolean(loginError)}
-                    aria-describedby={loginError ? "login-error" : undefined}
-                    readOnly={loggingIn}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(v => !v)}
-                    aria-label={showPassword ? "مخفی کردن رمز" : "نمایش رمز"}
-                  >
-                    <IconEye open={showPassword} className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-
-              {loginError && (
-                <p id="login-error" role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
-                  {loginError}
+              {setupDone && (
+                <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                  راه‌اندازی کامل شد. با رمز مدیریتی که ساختید وارد شوید.
                 </p>
               )}
+              <div className="cafe-login-modes" role="group" aria-label="نوع ورود">
+                {(["staff", "admin"] as const).map(mode => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={loginTab === mode}
+                    disabled={loggingIn}
+                    onClick={() => {
+                      setLoginTab(mode);
+                      setLoginError("");
+                    }}
+                  >
+                    {mode === "staff" ? <IconUsers className="h-4 w-4" /> : <IconSettings className="h-4 w-4" />}
+                    {mode === "staff" ? "پرسنل" : "مدیریت"}
+                  </button>
+                ))}
+              </div>
 
-              <button type="submit" className="cafe-login-submit" disabled={loggingIn}>
-                {loggingIn ? "در حال ورود…" : "ورود به سیستم"}
-              </button>
-            </form>
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <label htmlFor="login-password" className="mb-2 block text-sm font-bold">
+                    رمز عبور {loginTab === "admin" ? "مدیریت" : "پرسنل"}
+                  </label>
+                  <div className="cafe-login-password">
+                    <IconLock className="pointer-events-none h-5 w-5 shrink-0" />
+                    <input
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                      autoFocus
+                      value={loginPassword}
+                      onChange={e => setLoginPassword(e.target.value)}
+                      placeholder="رمز عبور را وارد کنید"
+                      aria-invalid={Boolean(loginError)}
+                      aria-describedby={loginError ? "login-error" : undefined}
+                      readOnly={loggingIn}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(v => !v)}
+                      aria-label={showPassword ? "مخفی کردن رمز" : "نمایش رمز"}
+                    >
+                      <IconEye open={showPassword} className="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
 
-            <p className="mt-6 flex items-center gap-2 text-xs leading-6 text-[#6b6057]">
-              <IconClock className="h-4 w-4 shrink-0" />
-              شیفت کاری شما با ورود ثبت می‌شود.
-            </p>
-          </div>
+                {loginError && (
+                  <p id="login-error" role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                    {loginError}
+                  </p>
+                )}
+
+                <button type="submit" className="cafe-login-submit" disabled={loggingIn}>
+                  {loggingIn ? "در حال ورود…" : "ورود به سیستم"}
+                </button>
+              </form>
+
+              <p className="mt-6 flex items-center gap-2 text-xs leading-6 text-[#6b6057]">
+                <IconClock className="h-4 w-4 shrink-0" />
+                شیفت کاری شما با ورود ثبت می‌شود.
+              </p>
+            </div>
+          )}
 
           <footer className="cafe-login-footer">
             <span dir="ltr" lang="en">Cafe One</span>

@@ -128,12 +128,12 @@ model OrderItem {
 
 model Setting {
   id            Int     @id @default(autoincrement())
-  cafeName      String  @default("کافه")
-  cafeSubtitle  String  @default("آبیاران | Abyaran")
-  address       String  @default("تبریز، شعبه سنتو شرکت آبیاران")
-  phone         String  @default("۰۴۱-۱۲۳۴۵۶۷۸")
+  cafeName      String  @default("کافه وان")
+  cafeSubtitle  String  @default("")
+  address       String  @default("")
+  phone         String  @default("")
   footerMessage String  @default("از خرید شما متشکریم")
-  socialMedia   String  @default("@AbyaranCafe")
+  socialMedia   String  @default("")
   logoPath      String? // برای آپلود لوگو در آینده
   showLogo      Boolean @default(true) // این خط را اضافه کن
 }

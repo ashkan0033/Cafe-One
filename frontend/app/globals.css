@@ -771,3 +771,49 @@
     border-color: #cbd5e1 !important;
   }
 }
+
+.cafe-first-run {
+  width: min(100%, 470px);
+}
+
+.cafe-setup-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 18px;
+  color: #6b6057;
+  font-size: .75rem;
+}
+
+.cafe-setup-steps li {
+  border-bottom: 3px solid #e4d9cb;
+  padding-bottom: 8px;
+}
+
+.cafe-setup-steps [aria-current="step"] {
+  border-color: #8b6244;
+  color: #38271d;
+  font-weight: 700;
+}
+
+.cafe-setup-field {
+  display: grid;
+  gap: 5px;
+  font-size: .8125rem;
+}
+
+.cafe-setup-field :is(input, select),
+.cafe-setup-back {
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid #d8c8b8;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #251b16;
+  background: #fffdfa;
+}
+
+.cafe-setup-field :is(input, select):focus-visible {
+  outline: 2px solid #8b6244;
+  outline-offset: 2px;
+}

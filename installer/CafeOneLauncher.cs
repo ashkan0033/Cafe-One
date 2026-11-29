@@ -42,7 +42,8 @@ namespace CafeOne
                 return;
             }
 
-            string pythonw = FindReadyPythonW(rootDir);
+            string pythonw = Path.Combine(rootDir, "python", "pythonw.exe");
+            if (!File.Exists(pythonw)) pythonw = FindReadyPythonW(rootDir);
             if (string.IsNullOrEmpty(pythonw))
             {
                 string installerExe = Path.Combine(rootDir, "CafeOne-Installer.exe");

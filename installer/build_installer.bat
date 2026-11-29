@@ -18,7 +18,12 @@ echo [2/3] Compiling CafeOne.exe (windowless desktop launcher)...
 if errorlevel 1 exit /b 1
 
 echo [3/3] Compiling CafeOne-Installer.exe (GUI setup wizard)...
-"%CSC%" /nologo /utf8output /codepage:65001 /optimize+ /target:winexe /platform:anycpu /win32icon:assets\cafe-one.ico /out:CafeOne-Installer.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll installer\CafeOneInstaller.cs
+"%CSC%" /nologo /utf8output /codepage:65001 /optimize+ /target:winexe /platform:anycpu /win32icon:assets\cafe-one.ico /out:CafeOne-Installer.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll installer\CafeOneInstaller.cs
 if errorlevel 1 exit /b 1
+
+if /I "%~1"=="--smoke" (
+    "%CSC%" /nologo /utf8output /codepage:65001 /optimize+ /target:exe /platform:anycpu /main:CafeOne.InstallerSmoke /out:installer\CafeOneInstallerSmoke.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll installer\CafeOneInstaller.cs installer\InstallerSmoke.cs
+    if errorlevel 1 exit /b 1
+)
 
 echo [DONE] Built assets\cafe-one.ico, CafeOne.exe, and CafeOne-Installer.exe

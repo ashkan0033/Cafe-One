@@ -185,6 +185,18 @@ async def lifespan(app: FastAPI):
             )
         """)
         await tx.execute_raw('INSERT OR IGNORE INTO "PrinterConfig" ("id", "printMode", "printerName") VALUES (1, \'PREVIEW\', \'\')')
+        await tx.execute_raw('CREATE TABLE IF NOT EXISTS "CafeMigration" ("name" TEXT PRIMARY KEY)')
+        if await tx.execute_raw(
+            'INSERT OR IGNORE INTO "CafeMigration" ("name") VALUES (?)', "clear-demo-receipt-v1"
+        ):
+            for field, demo_value in (
+                ("cafeSubtitle", "آبیاران | Abyaran"),
+                ("address", "تبریز، شعبه سنتو شرکت آبیاران"),
+                ("phone", "۰۴۱-۱۲۳۴۵۶۷۸"),
+                ("socialMedia", "@AbyaranCafe"),
+            ):
+                await tx.execute_raw(f"""UPDATE "Setting" SET "{field}" = '' WHERE "{field}" = ?""", demo_value)
+
     for employee in await db.employee.find_many(where={"NOT": {"password": {"startswith": PASSWORD_PREFIX}}}):
         encoded = await to_thread(hash_password, employee.password)
         await db.employee.update_many(
@@ -192,18 +204,14 @@ async def lifespan(app: FastAPI):
             data={"password": encoded},
         )
 
-    # ساخت تنظیمات پیش‌فرض اگر وجود نداشت
     if await db.setting.count() == 0:
-        await db.setting.create(data={})
-
-    # ساخت دیتای اولیه با ساختار جدید اسکیما
-    if await db.category.count() == 0:
-        cat = await db.category.create(data={"name": "نوشیدنی گرم", "icon": "☕"})
-        await db.product.create(data={
-            "name": "لاته آرت",
-            "price": 120000,
-            "categoryId": cat.id,
-            "is_active": True
+        # Explicit values also support older SQLite files whose schema still has demo defaults.
+        await db.setting.create(data={
+            "cafeName": "کافه وان",
+            "cafeSubtitle": "",
+            "address": "",
+            "phone": "",
+            "socialMedia": "",
         })
     yield
     await db.disconnect()
@@ -230,7 +238,11 @@ POS_ROUTES = {
 async def require_session(request: Request, call_next):
     path = request.url.path.rstrip("/")
     method = request.method
-    if not path.startswith("/api/") or (method, path) == ("POST", "/api/login"):
+    if not path.startswith("/api/") or (method, path) in {
+        ("POST", "/api/login"),
+        ("GET", "/api/setup"),
+        ("POST", "/api/setup"),
+    }:
         return await call_next(request)
 
     scheme, _, token = request.headers.get("Authorization", "").partition(" ")
@@ -386,6 +398,18 @@ class EmployeeResponse(BaseModel):
     shiftEnd: str
     isActive: bool
     createdAt: datetime
+
+
+class FirstRunSetup(BaseModel):
+    cafeName: str = Field(min_length=1, max_length=100)
+    cafeSubtitle: str = Field(default="", max_length=100)
+    address: str = Field(default="", max_length=250)
+    phone: str = Field(default="", max_length=40)
+    socialMedia: str = Field(default="", max_length=100)
+    footerMessage: str = Field(default="", max_length=140)
+    adminName: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+    printMode: Literal["PREVIEW", "PRINTER", "BOTH", "NONE"] = "PREVIEW"
 
 
 class LoginRequest(BaseModel):
@@ -995,14 +1019,46 @@ async def get_active_tables():
     )
 
 
+@app.get("/api/setup")
+async def first_run_status():
+    return {"required": await db.employee.count() == 0}
+
+
+@app.post("/api/setup", status_code=201)
+async def complete_first_run(setup: FirstRunSetup, request: Request):
+    if request.client is None or request.client.host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="راه‌اندازی اولیه روی سیستم صندوق انجام می‌شود.")
+    cafe_name = setup.cafeName.strip()
+    admin_name = setup.adminName.strip()
+    if not cafe_name or not admin_name or len(setup.password.strip()) < 8:
+        raise HTTPException(status_code=422, detail="نام مجموعه، نام مدیر و رمز معتبر را وارد کنید.")
+    if await db.employee.count():
+        raise HTTPException(status_code=409, detail="راه‌اندازی اولیه قبلاً انجام شده است.")
+
+    encoded_password = await to_thread(hash_password, setup.password)
+    async with db.tx() as tx:
+        # Serialize concurrent submissions before checking whether the first account exists.
+        await tx.execute_raw('UPDATE "PrinterConfig" SET "id" = "id" WHERE "id" = 1')
+        if await tx.employee.count():
+            raise HTTPException(status_code=409, detail="راه‌اندازی اولیه قبلاً انجام شده است.")
+        setting = await tx.setting.find_first()
+        await tx.setting.update(where={"id": setting.id}, data={
+            "cafeName": cafe_name,
+            "cafeSubtitle": setup.cafeSubtitle.strip(),
+            "address": setup.address.strip(),
+            "phone": setup.phone.strip(),
+            "socialMedia": setup.socialMedia.strip(),
+            "footerMessage": setup.footerMessage.strip(),
+        })
+        await tx.execute_raw('UPDATE "PrinterConfig" SET "printMode" = ? WHERE "id" = 1', setup.printMode)
+        await tx.employee.create(data={"name": admin_name, "role": "ADMIN", "password": encoded_password})
+    return {"required": False}
+
+
 @app.post("/api/login")
 async def login(req: LoginRequest):
     if await db.employee.count() == 0:
-        await db.employee.create(data={
-            "name": "مدیر سیستم",
-            "role": "ADMIN",
-            "password": await to_thread(hash_password, "123"),
-        })
+        return {"success": False, "setupRequired": True, "error": "ابتدا راه‌اندازی اولیه را انجام دهید."}
 
     candidates = await db.employee.find_many(where={"isActive": True}, order={"id": "asc"})
     employee = await to_thread(

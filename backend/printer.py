@@ -83,40 +83,26 @@ def generate_receipt_image(
     img = Image.new('RGB', (WIDTH, total_height), color='white')
     draw = ImageDraw.Draw(img)
     
-    # کادر دور کل فیش
-    draw.rectangle([LEFT, LEFT, RIGHT, total_height - LEFT], outline="black", width=4)
-    y = LEFT + 10
-    
-    # --- بخش هدر و لوگو (با عکس واقعی) ---
-    show_logo = settings.get("showLogo", True)
+    y = LEFT + 36
+
     logo_path = _resolve_logo_path(settings.get("logoPath", ""))
-    logo_r = 45
-    logo_size = logo_r * 2
-    logo_x = WIDTH // 2
-    
-    if show_logo:
-        has_pasted_logo = False
-        if logo_path:
-            try:
-                logo_img = Image.open(logo_path).convert("RGBA")
-                logo_img = logo_img.resize((logo_size, logo_size))
-                img.paste(logo_img, (logo_x - logo_r, y), logo_img)
-                has_pasted_logo = True
-            except Exception as e:
-                print("خطا در لود عکس لوگو:", e)
-        
-        if not has_pasted_logo:
-            draw.ellipse([logo_x - logo_r, y, logo_x + logo_r, y + logo_r*2], outline="black", width=3)
-            
-        y += logo_r*2 + 25
-    else:
-        y += 20
-        
-    draw.text((WIDTH//2, y), fix_persian(settings.get("cafeName", "کافه")), font=font_bold, fill='black', anchor="mm")
-    y += 40
-    
-    draw.text((WIDTH//2, y), fix_persian(settings.get("cafeSubtitle", "آبیاران")), font=font_title, fill='black', anchor="mm")
-    y += 40
+    if settings.get("showLogo", True) and logo_path:
+        try:
+            with Image.open(logo_path) as source:
+                logo = source.convert("RGBA")
+                logo.thumbnail((90, 90))
+                img.paste(logo, ((WIDTH - logo.width) // 2, y - 15), logo)
+                y += logo.height + 14
+        except (OSError, ValueError) as error:
+            print("خطا در خواندن لوگوی فیش:", error)
+
+    cafe_name = (settings.get("cafeName") or "").strip() or "کافه وان"
+    draw.text((WIDTH // 2, y), fix_persian(cafe_name), font=font_bold, fill="black", anchor="mm")
+    y += 37
+    subtitle = (settings.get("cafeSubtitle") or "").strip()
+    if subtitle:
+        draw.text((WIDTH // 2, y), fix_persian(subtitle), font=font_bold, fill="black", anchor="mm")
+        y += 37
     draw.text((WIDTH//2, y), fix_persian("فاکتور فروش داخلی"), font=font_small, fill='black', anchor="mm")
     y += 35
     draw.line([LEFT, y, RIGHT, y], fill="black", width=3) 
@@ -201,19 +187,20 @@ def generate_receipt_image(
     y += payable_h
     draw.line([LEFT, y, RIGHT, y], fill="black", width=3)
     
-    # --- فوتر داینامیک ---
-    y += 35
-    draw.text((WIDTH//2, y), fix_persian(f"آدرس: {settings.get('address', '')}"), font=font_small, fill='black', anchor="mm")
-    y += 30
-    draw.text((WIDTH//2, y), fix_persian(f"تلفن: {settings.get('phone', '')}"), font=font_small, fill='black', anchor="mm")
-    y += 35
-    
-    draw.line([LEFT+60, y, RIGHT-60, y], fill="black", width=2)
-    y += 30
-    draw.text((WIDTH//2, y), fix_persian(settings.get('footerMessage', '')), font=font_bold, fill='black', anchor="mm")
-    y += 35
-    draw.text((WIDTH//2, y), fix_persian(settings.get('socialMedia', '')), font=font_small, fill='black', anchor="mm")
-    
+    for key, label, font in (
+        ("address", "آدرس: ", font_small),
+        ("phone", "تلفن: ", font_small),
+        ("footerMessage", "", font_bold),
+        ("socialMedia", "", font_small),
+    ):
+        value = (settings.get(key) or "").strip()
+        if value:
+            y += 32
+            draw.text((WIDTH // 2, y), fix_persian(label + value), font=font, fill="black", anchor="mm")
+
+    bottom = y + 26
+    draw.rectangle([LEFT, LEFT, RIGHT, bottom], outline="black", width=4)
+    img = img.crop((0, 0, WIDTH, bottom + LEFT))
     output_filename = receipt_image_path(order_id)
     os.makedirs(os.path.dirname(output_filename), exist_ok=True)
     img.save(output_filename)
